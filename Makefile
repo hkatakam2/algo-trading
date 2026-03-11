@@ -1,5 +1,6 @@
 .PHONY: help install install-dev venv run test test-unit test-integration test-e2e \
-        lint format type-check pre-commit-install pre-commit-run clean
+        lint format type-check pre-commit-install pre-commit-run clean \
+        docker-build docker-up docker-down docker-logs docker-ps
 
 PYTHON := python3
 VENV := .venv
@@ -32,6 +33,13 @@ help:
 	@echo "    test-unit         Run unit tests only"
 	@echo "    test-integration  Run integration tests (requires Docker)"
 	@echo "    test-e2e          Run E2E tests (requires Alpaca paper account)"
+	@echo ""
+	@echo "  Docker:"
+	@echo "    docker-build      Build Docker images"
+	@echo "    docker-up         Start all services (detached)"
+	@echo "    docker-down       Stop and remove all services"
+	@echo "    docker-logs       Tail logs from all services"
+	@echo "    docker-ps         Show running services"
 	@echo ""
 	@echo "  Maintenance:"
 	@echo "    clean             Remove build artifacts and caches"
@@ -76,6 +84,21 @@ test-integration:
 
 test-e2e:
 	$(PYTEST) -m e2e
+
+docker-build:
+	docker compose build
+
+docker-up:
+	docker compose up -d
+
+docker-down:
+	docker compose down
+
+docker-logs:
+	docker compose logs -f
+
+docker-ps:
+	docker compose ps
 
 clean:
 	rm -rf build/ dist/ *.egg-info/

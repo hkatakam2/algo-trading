@@ -7,14 +7,14 @@
 
 | Phase | Name | Status | Tasks |
 |-------|------|--------|-------|
-| 0 | Foundation | In Progress | 8/50 |
+| 0 | Foundation | In Progress | 14/50 |
 | 1 | Strategy Engine | Not Started | 0/25 |
 | 2a | Order Management (Core) | Not Started | 0/38 |
 | 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
 | 4 | Mobile App | Not Started | 0/34 |
 | 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **8/258** |
+| **Total** | | | **14/258** |
 
 ---
 
@@ -36,12 +36,12 @@
 
 ### Epic 0.2 — Docker & Local Infrastructure
 
-- [ ] Create `Dockerfile` for trading engine service
-- [ ] Create `docker-compose.yml` with services: trading-engine, postgres, redis
-- [ ] Configure PostgreSQL with initial schema (events table, indexes)
-- [ ] Configure Redis for Streams usage
-- [ ] Verify all services start and communicate locally
-- [ ] Add health check endpoints for each service
+- [x] Create `Dockerfile` for trading engine service
+- [x] Create `docker-compose.yml` with services: trading-engine, postgres, redis
+- [x] Configure PostgreSQL with initial schema (events table, indexes)
+- [x] Configure Redis for Streams usage
+- [x] Verify all services start and communicate locally
+- [x] Add health check endpoints for each service
 
 ### Epic 0.3 — Configuration Management
 

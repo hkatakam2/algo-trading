@@ -36,5 +36,9 @@ repos:
           - types-pyyaml>=6.0.12
           - types-python-dateutil>=2.9.0
           - types-pytz>=2024.2
-        args: ["--config-file", "pyproject.toml"]
+          - types-redis>=4.6.0
+          - asyncpg-stubs>=0.30.0
+          - fastapi>=0.115.0
+          - uvicorn>=0.32.0
+        args: ["--config-file", "pyproject.toml", "src/"]
         pass_filenames: false
