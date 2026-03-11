@@ -8,13 +8,13 @@
 | Phase | Name | Status | Tasks |
 |-------|------|--------|-------|
 | 0 | Foundation | Complete | 50/50 |
-| 1 | Strategy Engine | In Progress | 5/25 |
+| 1 | Strategy Engine | In Progress | 12/25 |
 | 2a | Order Management (Core) | Not Started | 0/38 |
 | 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
 | 4 | Mobile App | Not Started | 0/34 |
 | 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **50/258** |
+| **Total** | | | **57/258** |
 
 ---
 
@@ -114,13 +114,13 @@
 
 ### Epic 1.2 — Strategy Engine (Plugin Host)
 
-- [ ] Implement strategy loader: discover and instantiate strategy plugins from config
-- [ ] Implement data routing: subscribe to Redis Streams, route `Bar`/`Tick` events to appropriate strategies based on symbol
-- [ ] Implement `on_start()` lifecycle: provide warmup data (historical bars) and portfolio state
-- [ ] Implement `on_stop()` lifecycle: clean shutdown on market close or system stop
-- [ ] Implement `on_fill()` routing: forward fill events to the originating strategy
-- [ ] Implement strategy state serialization (save/restore on restart)
-- [ ] Log strategy state changes for debugging/replay
+- [x] Implement strategy loader: discover and instantiate strategy plugins from config
+- [x] Implement data routing: subscribe to Redis Streams, route `Bar`/`Tick` events to appropriate strategies based on symbol
+- [x] Implement `on_start()` lifecycle: provide warmup data (historical bars) and portfolio state
+- [x] Implement `on_stop()` lifecycle: clean shutdown on market close or system stop
+- [x] Implement `on_fill()` routing: forward fill events to the originating strategy
+- [x] Implement strategy state serialization (save/restore on restart)
+- [x] Log strategy state changes for debugging/replay
 
 ### Epic 1.3 — First Strategy Implementation
 

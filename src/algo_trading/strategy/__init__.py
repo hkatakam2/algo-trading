@@ -1,6 +1,7 @@
-"""Strategy plugin system — interface, models, and context."""
+"""Strategy plugin system — interface, models, engine, and context."""
 
 from algo_trading.strategy.base import Strategy
+from algo_trading.strategy.engine import StrategyEngine
 from algo_trading.strategy.models import (
     PositionInfo,
     Signal,
@@ -17,5 +18,6 @@ __all__ = [
     "SignalUrgency",
     "Strategy",
     "StrategyContext",
+    "StrategyEngine",
     "StrategyPluginConfig",
 ]
