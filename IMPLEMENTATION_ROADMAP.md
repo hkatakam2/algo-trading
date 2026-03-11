@@ -130,12 +130,12 @@
 
 ### Epic 1.4 — Event Store (PostgreSQL)
 
-- [ ] Create `events` table schema (id, event_type, timestamp, source, payload JSONB, strategy_id, symbol)
-- [ ] Create indexes: (event_type, timestamp), (symbol, timestamp), (strategy_id, timestamp)
-- [ ] Implement async event writer: subscribe to Redis Streams → persist to PostgreSQL
-- [ ] Implement event replay: query events by time range, type, symbol
-- [ ] Plan table partitioning strategy (by month) for future scalability
-- [ ] Implement fallback: write events to local file if PostgreSQL is unreachable
+- [x] Create `events` table schema (id, event_type, timestamp, source, payload JSONB, strategy_id, symbol)
+- [x] Create indexes: (event_type, timestamp), (symbol, timestamp), (strategy_id, timestamp)
+- [x] Implement async event writer: subscribe to Redis Streams → persist to PostgreSQL
+- [x] Implement event replay: query events by time range, type, symbol
+- [x] Plan table partitioning strategy (by month) for future scalability
+- [x] Implement fallback: write events to local file if PostgreSQL is unreachable
 
 ### Epic 1.5 — Phase 1 Testing
 
