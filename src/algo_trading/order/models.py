@@ -50,6 +50,10 @@ class Order(BaseModel):
     """Internal representation of an order."""
 
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    client_order_id: str = Field(
+        default_factory=lambda: str(uuid.uuid4()),
+        description="Client-generated unique ID to prevent broker-side duplicates",
+    )
     broker_id: str | None = Field(default=None, description="Broker-assigned identifier")
     symbol: str = Field(..., min_length=1, max_length=10)
     side: OrderSide
@@ -62,7 +66,15 @@ class Order(BaseModel):
     filled_qty: Decimal = Field(default=Decimal("0"), ge=Decimal("0"))
     avg_fill_price: Decimal | None = Field(default=None, gt=Decimal("0"))
     strategy_id: str = Field(..., min_length=1, max_length=100)
+    signal_id: str | None = Field(default=None, description="Originating Signal.id")
+    intended_price: Decimal | None = Field(
+        default=None,
+        gt=Decimal("0"),
+        description="Intended execution price from signal (for slippage tracking)",
+    )
     parent_order_id: str | None = None
+    bracket_id: str | None = Field(default=None, description="Bracket group identifier")
+    oco_group_id: str | None = Field(default=None, description="OCO group identifier")
     tags: dict[str, str] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=lambda: datetime.now(tz=UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(tz=UTC))

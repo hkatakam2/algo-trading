@@ -161,18 +161,18 @@
 
 ### Epic 2.2 — Order Manager
 
-- [ ] Implement signal-to-order translation (Signal → Order with correct type, size, price, TIF)
-- [ ] Implement order lifecycle state machine (PENDING_NEW → NEW → FILLED/CANCELLED/REJECTED)
-- [ ] Implement partial fill handling (update filled_qty, check completion)
-- [ ] Implement bracket order support (entry + stop-loss + take-profit as linked orders)
-- [ ] Implement OCO (One-Cancels-Other) logic for bracket orders
-- [ ] Implement internal order book (track all open orders)
-- [ ] Implement position tracker (update positions on fills, calculate P&L)
-- [ ] Implement P&L calculation: unrealized (mark-to-market) and realized (on fill)
-- [ ] Use `Decimal` for all monetary calculations — zero floating point
-- [ ] Implement position sizing module (fixed fractional method, configurable risk-per-trade percentage)
-- [ ] Implement slippage tracking (record intended price from signal, compare with actual fill price)
-- [ ] Generate unique `client_order_id` for each order to prevent broker-side duplicates
+- [x] Implement signal-to-order translation (Signal → Order with correct type, size, price, TIF)
+- [x] Implement order lifecycle state machine (PENDING_NEW → NEW → FILLED/CANCELLED/REJECTED)
+- [x] Implement partial fill handling (update filled_qty, check completion)
+- [x] Implement bracket order support (entry + stop-loss + take-profit as linked orders)
+- [x] Implement OCO (One-Cancels-Other) logic for bracket orders
+- [x] Implement internal order book (track all open orders)
+- [x] Implement position tracker (update positions on fills, calculate P&L)
+- [x] Implement P&L calculation: unrealized (mark-to-market) and realized (on fill)
+- [x] Use `Decimal` for all monetary calculations — zero floating point
+- [x] Implement position sizing module (fixed fractional method, configurable risk-per-trade percentage)
+- [x] Implement slippage tracking (record intended price from signal, compare with actual fill price)
+- [x] Generate unique `client_order_id` for each order to prevent broker-side duplicates
 
 ### Epic 2.3 — Risk Manager
 
