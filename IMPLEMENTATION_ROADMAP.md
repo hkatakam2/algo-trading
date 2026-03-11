@@ -8,7 +8,7 @@
 | Phase | Name | Status | Tasks |
 |-------|------|--------|-------|
 | 0 | Foundation | Complete | 50/50 |
-| 1 | Strategy Engine | Not Started | 0/25 |
+| 1 | Strategy Engine | In Progress | 5/25 |
 | 2a | Order Management (Core) | Not Started | 0/38 |
 | 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
@@ -106,11 +106,11 @@
 
 ### Epic 1.1 — Strategy Interface (Plugin Contract)
 
-- [ ] Define `Strategy` abstract base class with methods: `on_bar()`, `on_tick()`, `on_fill()`, `on_start()`, `on_stop()`
-- [ ] Define `Signal` Pydantic model (type enum: ENTRY_LONG/SHORT, EXIT, SCALE_IN/OUT; symbol, quantity, price, stop_loss, take_profit, reason, urgency, metadata)
-- [ ] Define `StrategyConfig` model (name, symbols, parameters dict, timeframe)
-- [ ] Define `StrategyContext` (passed to `on_start` — config, historical warmup data, current positions)
-- [ ] Document the plugin contract and rules (pure functions, no broker/DB access)
+- [x] Define `Strategy` abstract base class with methods: `on_bar()`, `on_tick()`, `on_fill()`, `on_start()`, `on_stop()`
+- [x] Define `Signal` Pydantic model (type enum: ENTRY_LONG/SHORT, EXIT, SCALE_IN/OUT; symbol, quantity, price, stop_loss, take_profit, reason, urgency, metadata)
+- [x] Define `StrategyConfig` model (name, symbols, parameters dict, timeframe)
+- [x] Define `StrategyContext` (passed to `on_start` — config, historical warmup data, current positions)
+- [x] Document the plugin contract and rules (pure functions, no broker/DB access)
 
 ### Epic 1.2 — Strategy Engine (Plugin Host)
 
