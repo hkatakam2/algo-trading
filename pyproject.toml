@@ -1,12 +1,12 @@
 [build-system]
 requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.backends.legacy:build"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "algo-trading"
 version = "0.1.0"
 description = "Production-grade algorithmic trading system for US equities"
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 dependencies = [
     # Broker
     "alpaca-py>=0.38.0",
@@ -64,7 +64,7 @@ where = ["src"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -82,8 +82,6 @@ select = [
     "RUF", # ruff-specific rules
 ]
 ignore = [
-    "ANN101",  # missing type annotation for self
-    "ANN102",  # missing type annotation for cls
     "ANN204",  # missing return type for __init__
     "S101",    # use of assert (allowed in tests)
 ]
@@ -96,11 +94,11 @@ known-first-party = ["algo_trading"]
 
 [tool.black]
 line-length = 100
-target-version = ["py312"]
+target-version = ["py311"]
 include = '\.pyi?$'
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.11"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
@@ -138,7 +136,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["src"]
+source = ["algo_trading"]
 omit = ["tests/*", "*/migrations/*"]
 
 [tool.coverage.report]

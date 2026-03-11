@@ -1,7 +1,7 @@
 .PHONY: help install install-dev venv run test test-unit test-integration test-e2e \
         lint format type-check pre-commit-install pre-commit-run clean
 
-PYTHON := python3.12
+PYTHON := python3
 VENV := .venv
 PIP := $(VENV)/bin/pip
 PY := $(VENV)/bin/python
