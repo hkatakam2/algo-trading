@@ -159,7 +159,7 @@
 - [x] Define `AccountInfo` model (equity, buying_power, cash, positions_value)
 - [x] Define `RiskEnvelope` model (all 10 risk limit fields from blueprint §5.5)
 
-### Epic 2.2 — Order Manager
+### Epic 2.2 — Order Manager (Completed)
 
 - [x] Implement signal-to-order translation (Signal → Order with correct type, size, price, TIF)
 - [x] Implement order lifecycle state machine (PENDING_NEW → NEW → FILLED/CANCELLED/REJECTED)
@@ -176,19 +176,19 @@
 
 ### Epic 2.3 — Risk Manager
 
-- [ ] Implement risk manager framework (receive proposed order + portfolio state → approve/reject with reason)
-- [ ] Implement Check 1: Time check (market open? within configured trading window?)
-- [ ] Implement Check 2: Symbol check (allowed list? currently halted?)
-- [ ] Implement Check 3: Order sanity check (positive quantity? limit price within % of market?)
-- [ ] Implement Check 4: Position limit check (would exceed max position size per symbol?)
-- [ ] Implement Check 5: Portfolio exposure check (would exceed max total exposure?)
-- [ ] Implement Check 6: Daily loss check (realized + unrealized P&L below daily loss limit?)
-- [ ] Implement Check 7: Trade count check (exceeded max trades per day?)
-- [ ] Implement Check 8: Buying power check (sufficient cash/margin?)
-- [ ] Implement Check 9: Max order value check (single order dollar value within limit?)
-- [ ] Implement Check 10: Duplicate order check (identical order sent in last N seconds?)
-- [ ] Implement risk check pipeline (run all checks in sequence, short-circuit on first rejection)
-- [ ] Log every risk decision (approved/rejected with all check values)
+- [x] Implement risk manager framework (receive proposed order + portfolio state → approve/reject with reason)
+- [x] Implement Check 1: Time check (market open? within configured trading window?)
+- [x] Implement Check 2: Symbol check (allowed list? currently halted?)
+- [x] Implement Check 3: Order sanity check (positive quantity? limit price within % of market?)
+- [x] Implement Check 4: Position limit check (would exceed max position size per symbol?)
+- [x] Implement Check 5: Portfolio exposure check (would exceed max total exposure?)
+- [x] Implement Check 6: Daily loss check (realized + unrealized P&L below daily loss limit?)
+- [x] Implement Check 7: Trade count check (exceeded max trades per day?)
+- [x] Implement Check 8: Buying power check (sufficient cash/margin?)
+- [x] Implement Check 9: Max order value check (single order dollar value within limit?)
+- [x] Implement Check 10: Duplicate order check (identical order sent in last N seconds?)
+- [x] Implement risk check pipeline (run all checks in sequence, short-circuit on first rejection)
+- [x] Log every risk decision (approved/rejected with all check values)
 
 ### Epic 2.4 — Kill Switch
 

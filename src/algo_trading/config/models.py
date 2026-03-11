@@ -96,6 +96,9 @@ class RiskConfig(BaseModel):
     max_trades_per_day: int = Field(default=20, ge=1)
     max_open_positions: int = Field(default=10, ge=1)
     max_order_value: Decimal = Field(default=Decimal("25000"), gt=Decimal("0"))
+    max_limit_price_deviation_pct: Decimal = Field(
+        default=Decimal("0.05"), gt=Decimal("0"), le=Decimal("1.0")
+    )
     trading_hours_only: bool = True
     allowed_order_types: list[OrderType] = Field(
         default_factory=lambda: [

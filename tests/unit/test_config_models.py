@@ -44,6 +44,7 @@ class TestRiskConfig:
         cfg = RiskConfig()
         assert cfg.max_daily_loss == Decimal("1000")
         assert cfg.max_trades_per_day == 20
+        assert cfg.max_limit_price_deviation_pct == Decimal("0.05")
         assert cfg.trading_hours_only is True
         assert OrderType.MARKET in cfg.allowed_order_types
 
