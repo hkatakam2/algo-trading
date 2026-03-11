@@ -7,14 +7,14 @@
 
 | Phase | Name | Status | Tasks |
 |-------|------|--------|-------|
-| 0 | Foundation | In Progress | 24/50 |
+| 0 | Foundation | In Progress | 28/50 |
 | 1 | Strategy Engine | Not Started | 0/25 |
 | 2a | Order Management (Core) | Not Started | 0/38 |
 | 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
 | 4 | Mobile App | Not Started | 0/34 |
 | 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **24/258** |
+| **Total** | | | **28/258** |
 
 ---
 
@@ -61,10 +61,10 @@
 
 ### Epic 0.5 — Domain Models (Shared)
 
-- [ ] Define `Bar` Pydantic model (symbol, timestamp, OHLCV, timeframe — all prices as `Decimal`)
-- [ ] Define `Tick` / `Quote` Pydantic model (bid, ask, sizes — `Decimal`)
-- [ ] Define `Trade` Pydantic model (price, size, exchange — `Decimal`)
-- [ ] Define base `Event` model with common fields (id, type, timestamp, source, payload)
+- [x] Define `Bar` Pydantic model (symbol, timestamp, OHLCV, timeframe — all prices as `Decimal`)
+- [x] Define `Tick` / `Quote` Pydantic model (bid, ask, sizes — `Decimal`)
+- [x] Define `Trade` Pydantic model (price, size, exchange — `Decimal`)
+- [x] Define base `Event` model with common fields (id, type, timestamp, source, payload)
 
 ### Epic 0.6 — Event Bus Abstraction
 
