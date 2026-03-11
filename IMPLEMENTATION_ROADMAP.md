@@ -7,14 +7,14 @@
 
 | Phase | Name | Status | Tasks |
 |-------|------|--------|-------|
-| 0 | Foundation | In Progress | 14/50 |
+| 0 | Foundation | In Progress | 19/50 |
 | 1 | Strategy Engine | Not Started | 0/25 |
 | 2a | Order Management (Core) | Not Started | 0/38 |
 | 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
 | 4 | Mobile App | Not Started | 0/34 |
 | 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **14/258** |
+| **Total** | | | **19/258** |
 
 ---
 
@@ -45,11 +45,11 @@
 
 ### Epic 0.3 — Configuration Management
 
-- [ ] Design config schema (YAML) for: symbols, strategy params, risk limits, broker credentials reference, logging
-- [ ] Implement config loader with environment-specific overrides (dev, paper, live)
-- [ ] Implement config validation using Pydantic models
-- [ ] Support hot-reload or document restart-required changes
-- [ ] Implement market holiday calendar and half-day (early close) calendar
+- [x] Design config schema (YAML) for: symbols, strategy params, risk limits, broker credentials reference, logging
+- [x] Implement config loader with environment-specific overrides (dev, paper, live)
+- [x] Implement config validation using Pydantic models
+- [x] Support hot-reload or document restart-required changes
+- [x] Implement market holiday calendar and half-day (early close) calendar
 
 ### Epic 0.4 — Structured Logging
 

@@ -1,0 +1,50 @@
+# ============================================================
+# Live Trading Environment Overrides
+# ============================================================
+# PRODUCTION — real money. Conservative limits.
+# All safety checks enabled. All notifications active.
+# ============================================================
+
+risk:
+  # Tighter limits for live trading
+  max_position_size_per_symbol: 50
+  max_portfolio_exposure: "0.6"
+  max_loss_per_trade: "250"
+  max_daily_loss: "500"
+  max_trades_per_day: 10
+  max_open_positions: 5
+  max_order_value: "10000"
+  trading_hours_only: true
+  kill_switch_daily_loss_pct: "0.03"
+
+position_sizing:
+  risk_per_trade_pct: "0.005"
+
+broker:
+  alpaca:
+    base_url: "https://api.alpaca.markets"
+    data_feed: "sip"
+
+database:
+  min_pool_size: 5
+  max_pool_size: 20
+
+logging:
+  level: "INFO"
+  format: "json"
+  categories:
+    ORDER: "DEBUG"
+    RISK: "DEBUG"
+
+trading:
+  enabled: true
+  warmup_bars: 100
+
+notifications:
+  enabled: true
+  fcm:
+    enabled: true
+  email:
+    enabled: true
+  sms:
+    enabled: true

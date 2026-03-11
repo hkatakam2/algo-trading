@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 import asyncpg
@@ -15,7 +15,7 @@ router = APIRouter(tags=["health"])
 _start_time: float = time.time()
 
 
-class ServiceStatus(str, Enum):
+class ServiceStatus(StrEnum):
     """Health status for a service dependency."""
 
     HEALTHY = "healthy"
@@ -55,25 +55,35 @@ async def _check_redis(url: str) -> dict[str, Any]:
 
 
 def _build_dsn() -> str:
-    """Build PostgreSQL DSN from environment variables."""
-    import os
+    """Build PostgreSQL DSN from config or environment variables."""
+    try:
+        from algo_trading.config import get_settings
 
-    host = os.environ.get("POSTGRES_HOST", "localhost")
-    port = os.environ.get("POSTGRES_PORT", "5432")
-    db = os.environ.get("POSTGRES_DB", "algo_trading")
-    user = os.environ.get("POSTGRES_USER", "algo_trading")
-    password = os.environ.get("POSTGRES_PASSWORD", "changeme_in_production")
-    return f"postgresql://{user}:{password}@{host}:{port}/{db}"
+        return get_settings().database.get_dsn()
+    except RuntimeError:
+        import os
+
+        host = os.environ.get("POSTGRES_HOST", "localhost")
+        port = os.environ.get("POSTGRES_PORT", "5432")
+        db = os.environ.get("POSTGRES_DB", "algo_trading")
+        user = os.environ.get("POSTGRES_USER", "algo_trading")
+        password = os.environ.get("POSTGRES_PASSWORD", "changeme_in_production")
+        return f"postgresql://{user}:{password}@{host}:{port}/{db}"
 
 
 def _build_redis_url() -> str:
-    """Build Redis URL from environment variables."""
-    import os
+    """Build Redis URL from config or environment variables."""
+    try:
+        from algo_trading.config import get_settings
 
-    host = os.environ.get("REDIS_HOST", "localhost")
-    port = os.environ.get("REDIS_PORT", "6379")
-    db = os.environ.get("REDIS_DB", "0")
-    return f"redis://{host}:{port}/{db}"
+        return get_settings().redis.get_url()
+    except RuntimeError:
+        import os
+
+        host = os.environ.get("REDIS_HOST", "localhost")
+        port = os.environ.get("REDIS_PORT", "6379")
+        db = os.environ.get("REDIS_DB", "0")
+        return f"redis://{host}:{port}/{db}"
 
 
 @router.get("/health")

@@ -1,0 +1,42 @@
+# ============================================================
+# Development Environment Overrides
+# ============================================================
+# Local development with relaxed limits and verbose logging.
+# No real broker connection — mock/simulated data.
+# ============================================================
+
+symbols:
+  watchlist:
+    - AAPL
+    - MSFT
+
+risk:
+  max_daily_loss: "10000"
+  max_trades_per_day: 100
+  trading_hours_only: false
+
+broker:
+  alpaca:
+    base_url: "https://paper-api.alpaca.markets"
+    data_feed: "iex"
+
+database:
+  min_pool_size: 1
+  max_pool_size: 5
+
+logging:
+  level: "DEBUG"
+  format: "console"
+  categories:
+    DATA: "DEBUG"
+    STRATEGY: "DEBUG"
+    ORDER: "DEBUG"
+    RISK: "DEBUG"
+    SYSTEM: "DEBUG"
+
+trading:
+  enabled: false
+  warmup_bars: 10
+
+notifications:
+  enabled: false

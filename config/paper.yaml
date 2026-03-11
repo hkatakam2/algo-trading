@@ -1,0 +1,26 @@
+# ============================================================
+# Paper Trading Environment Overrides
+# ============================================================
+# Alpaca paper trading with production-like limits.
+# Real market data, simulated order execution.
+# ============================================================
+
+broker:
+  alpaca:
+    base_url: "https://paper-api.alpaca.markets"
+    data_feed: "iex"
+
+logging:
+  level: "INFO"
+  format: "json"
+
+trading:
+  enabled: true
+  warmup_bars: 50
+
+notifications:
+  enabled: true
+  fcm:
+    enabled: true
+  email:
+    enabled: true

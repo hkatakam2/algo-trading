@@ -1,0 +1,164 @@
+# ============================================================
+# Algo Trading System — Base Configuration
+# ============================================================
+# This file defines the default configuration values shared
+# across all environments. Environment-specific files
+# (dev.yaml, paper.yaml, live.yaml) override these defaults.
+# ============================================================
+
+# --- Symbols / Watchlist ---
+symbols:
+  watchlist:
+    - AAPL
+    - MSFT
+    - GOOGL
+    - AMZN
+    - META
+  # Symbols that must never be traded (penny stocks, restricted, etc.)
+  forbidden: []
+
+# --- Strategy Parameters ---
+strategy:
+  # Default timeframe for bar data
+  default_timeframe: "1Min"
+  # Maximum number of concurrent strategies
+  max_concurrent_strategies: 5
+  # Strategy-specific parameters are defined per strategy plugin
+  plugins: {}
+
+# --- Risk Limits (RiskEnvelope) ---
+risk:
+  # Maximum position size per symbol (in shares)
+  max_position_size_per_symbol: 100
+  # Maximum total portfolio exposure as fraction of equity (e.g. 0.8 = 80%)
+  max_portfolio_exposure: "0.8"
+  # Maximum loss allowed per single trade (dollars)
+  max_loss_per_trade: "500"
+  # Daily loss limit — circuit breaker triggers at this level (dollars)
+  max_daily_loss: "1000"
+  # Maximum number of trades per day
+  max_trades_per_day: 20
+  # Maximum number of simultaneously open positions
+  max_open_positions: 10
+  # Maximum dollar value of a single order
+  max_order_value: "25000"
+  # Only allow trading during market hours
+  trading_hours_only: true
+  # Allowed order types
+  allowed_order_types:
+    - MARKET
+    - LIMIT
+    - STOP
+    - STOP_LIMIT
+  # Duplicate order window (seconds) — reject identical orders within this window
+  duplicate_order_window_seconds: 5
+  # Kill switch: automatic daily loss circuit breaker threshold (fraction of equity)
+  kill_switch_daily_loss_pct: "0.05"
+
+# --- Position Sizing ---
+position_sizing:
+  # Method: "fixed_fractional" or "fixed_quantity"
+  method: "fixed_fractional"
+  # Risk per trade as a fraction of account equity (for fixed_fractional)
+  risk_per_trade_pct: "0.01"
+  # Fixed quantity (used when method is "fixed_quantity")
+  fixed_quantity: 10
+
+# --- Broker ---
+broker:
+  # Primary broker: "alpaca" or "ibkr"
+  primary: "alpaca"
+  alpaca:
+    # Credentials are loaded from environment variables or secrets manager
+    # These keys reference env vars, NOT actual secrets
+    api_key_env: "ALPACA_API_KEY"
+    api_secret_env: "ALPACA_API_SECRET"
+    base_url: "https://paper-api.alpaca.markets"
+    data_feed: "iex"  # "iex" (free) or "sip" (paid)
+    # Rate limit: Alpaca allows 200 order requests/minute
+    max_orders_per_minute: 200
+  ibkr:
+    host: "127.0.0.1"
+    port: 7497
+    client_id: 1
+
+# --- Database ---
+database:
+  host_env: "POSTGRES_HOST"
+  port: 5432
+  name: "algo_trading"
+  user_env: "POSTGRES_USER"
+  password_env: "POSTGRES_PASSWORD"
+  # Connection pool settings
+  min_pool_size: 2
+  max_pool_size: 10
+  # Statement cache size
+  statement_cache_size: 100
+
+# --- Redis ---
+redis:
+  host_env: "REDIS_HOST"
+  port: 6379
+  db: 0
+  # Max stream length for event retention
+  max_stream_length: 100000
+  # Consumer group name for the trading engine
+  consumer_group: "trading-engine"
+
+# --- Logging ---
+logging:
+  level: "INFO"
+  format: "json"
+  # Log categories and their levels (DATA, STRATEGY, ORDER, RISK, SYSTEM)
+  categories:
+    DATA: "INFO"
+    STRATEGY: "INFO"
+    ORDER: "INFO"
+    RISK: "INFO"
+    SYSTEM: "INFO"
+  # Log rotation
+  rotation:
+    max_bytes: 104857600  # 100 MB
+    backup_count: 5
+
+# --- Trading Schedule ---
+trading:
+  # Enable/disable live trading (safety flag)
+  enabled: false
+  # Market timezone
+  timezone: "US/Eastern"
+  # Regular trading hours (Eastern Time)
+  market_open: "09:30"
+  market_close: "16:00"
+  # Pre-market boot time — system starts up before market open
+  pre_market_boot_minutes: 15
+  # Post-market shutdown delay — system shuts down after market close
+  post_market_shutdown_minutes: 15
+  # Warmup period: number of historical bars to load on start
+  warmup_bars: 50
+
+# --- API Server ---
+api:
+  host: "0.0.0.0"
+  port: 8000
+
+# --- Notifications ---
+notifications:
+  enabled: false
+  # Push notifications (Firebase Cloud Messaging)
+  fcm:
+    enabled: false
+    credentials_env: "FCM_CREDENTIALS"
+  # Email (SendGrid)
+  email:
+    enabled: false
+    api_key_env: "SENDGRID_API_KEY"
+    from_address: ""
+    to_address: ""
+  # SMS (Twilio)
+  sms:
+    enabled: false
+    account_sid_env: "TWILIO_ACCOUNT_SID"
+    auth_token_env: "TWILIO_AUTH_TOKEN"
+    from_number: ""
+    to_number: ""
