@@ -7,14 +7,14 @@
 
 | Phase | Name | Status | Tasks |
 |-------|------|--------|-------|
-| 0 | Foundation | Not Started | 0/50 |
+| 0 | Foundation | In Progress | 8/50 |
 | 1 | Strategy Engine | Not Started | 0/25 |
 | 2a | Order Management (Core) | Not Started | 0/38 |
 | 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
 | 4 | Mobile App | Not Started | 0/34 |
 | 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **0/258** |
+| **Total** | | | **8/258** |
 
 ---
 
@@ -25,14 +25,14 @@
 
 ### Epic 0.1 — Project Setup
 
-- [ ] Initialize Git repository with `.gitignore` (Python, Docker, IDE, `.env`, secrets)
-- [ ] Define branch strategy (main, develop, feature branches)
-- [ ] Create Python project structure (`src/`, `tests/`, `config/`, `scripts/`)
-- [ ] Set up `pyproject.toml` with dependencies (alpaca-py, redis, asyncpg, pydantic, structlog)
-- [ ] Set up virtual environment / dependency management (pip + venv or Poetry)
-- [ ] Create `Makefile` or `justfile` with common commands (run, test, lint, format)
-- [ ] Set up linting and formatting (ruff, black, mypy)
-- [ ] Set up pre-commit hooks (lint, format, type check)
+- [x] Initialize Git repository with `.gitignore` (Python, Docker, IDE, `.env`, secrets)
+- [x] Define branch strategy (main, develop, feature branches)
+- [x] Create Python project structure (`src/`, `tests/`, `config/`, `scripts/`)
+- [x] Set up `pyproject.toml` with dependencies (alpaca-py, redis, asyncpg, pydantic, structlog)
+- [x] Set up virtual environment / dependency management (pip + venv or Poetry)
+- [x] Create `Makefile` or `justfile` with common commands (run, test, lint, format)
+- [x] Set up linting and formatting (ruff, black, mypy)
+- [x] Set up pre-commit hooks (lint, format, type check)
 
 ### Epic 0.2 — Docker & Local Infrastructure
 
