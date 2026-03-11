@@ -1,0 +1,445 @@
+# Algo Trading System — Implementation Roadmap
+
+> Canonical reference: `algo-trading-system-blueprint.md`
+> Scope: MVP (Phases 0–5). Post-MVP phases (backtesting, multi-strategy, ML, web dashboard) will be added later.
+
+## Progress Summary
+
+| Phase | Name | Status | Tasks |
+|-------|------|--------|-------|
+| 0 | Foundation | Not Started | 0/50 |
+| 1 | Strategy Engine | Not Started | 0/25 |
+| 2a | Order Management (Core) | Not Started | 0/38 |
+| 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
+| 3 | Notifications + Monitoring | Not Started | 0/31 |
+| 4 | Mobile App | Not Started | 0/34 |
+| 5 | Production Deployment | Not Started | 0/53 |
+| **Total** | | | **0/258** |
+
+---
+
+## Phase 0: Foundation
+
+**Goal:** Project setup, infrastructure, and the ability to receive and log live market data.
+**Deliverable:** A running system that connects to Alpaca, receives live market data, and logs it.
+
+### Epic 0.1 — Project Setup
+
+- [ ] Initialize Git repository with `.gitignore` (Python, Docker, IDE, `.env`, secrets)
+- [ ] Define branch strategy (main, develop, feature branches)
+- [ ] Create Python project structure (`src/`, `tests/`, `config/`, `scripts/`)
+- [ ] Set up `pyproject.toml` with dependencies (alpaca-py, redis, asyncpg, pydantic, structlog)
+- [ ] Set up virtual environment / dependency management (pip + venv or Poetry)
+- [ ] Create `Makefile` or `justfile` with common commands (run, test, lint, format)
+- [ ] Set up linting and formatting (ruff, black, mypy)
+- [ ] Set up pre-commit hooks (lint, format, type check)
+
+### Epic 0.2 — Docker & Local Infrastructure
+
+- [ ] Create `Dockerfile` for trading engine service
+- [ ] Create `docker-compose.yml` with services: trading-engine, postgres, redis
+- [ ] Configure PostgreSQL with initial schema (events table, indexes)
+- [ ] Configure Redis for Streams usage
+- [ ] Verify all services start and communicate locally
+- [ ] Add health check endpoints for each service
+
+### Epic 0.3 — Configuration Management
+
+- [ ] Design config schema (YAML) for: symbols, strategy params, risk limits, broker credentials reference, logging
+- [ ] Implement config loader with environment-specific overrides (dev, paper, live)
+- [ ] Implement config validation using Pydantic models
+- [ ] Support hot-reload or document restart-required changes
+- [ ] Implement market holiday calendar and half-day (early close) calendar
+
+### Epic 0.4 — Structured Logging
+
+- [ ] Set up structured JSON logging (structlog or python-json-logger)
+- [ ] Implement correlation ID generation and propagation
+- [ ] Define log levels and categories (DATA, STRATEGY, ORDER, RISK, SYSTEM)
+- [ ] Add log rotation configuration
+- [ ] Verify logs are queryable with `jq`
+
+### Epic 0.5 — Domain Models (Shared)
+
+- [ ] Define `Bar` Pydantic model (symbol, timestamp, OHLCV, timeframe — all prices as `Decimal`)
+- [ ] Define `Tick` / `Quote` Pydantic model (bid, ask, sizes — `Decimal`)
+- [ ] Define `Trade` Pydantic model (price, size, exchange — `Decimal`)
+- [ ] Define base `Event` model with common fields (id, type, timestamp, source, payload)
+
+### Epic 0.6 — Event Bus Abstraction
+
+- [ ] Define `EventBus` interface (publish, subscribe, acknowledge)
+- [ ] Implement Redis Streams backend for EventBus
+- [ ] Implement consumer group management for reliable delivery
+- [ ] Handle Redis connection failures gracefully (log to file as fallback)
+
+### Epic 0.7 — Market Data Handler
+
+- [ ] Set up Alpaca paper trading account and obtain API keys
+- [ ] Implement WebSocket connection to Alpaca data stream
+- [ ] Implement subscription management (subscribe/unsubscribe symbols)
+- [ ] Implement data normalization: raw Alpaca messages → internal `Bar` model
+- [ ] Implement data normalization: raw Alpaca messages → internal `Tick`/`Quote` model
+- [ ] Implement data validation (reject negative prices, future timestamps, missing fields)
+- [ ] Implement exponential backoff reconnection on WebSocket disconnect
+- [ ] Implement gap detection: query REST API for missed bars after reconnect
+- [ ] Implement stale data detection (no data for symbol in N seconds → `DataStale` event)
+- [ ] Publish normalized events to Redis Streams (event bus)
+- [ ] Implement heartbeat tracking per symbol
+- [ ] Implement trading halt detection and propagation (publish `TradingHalt`/`TradingResume` events)
+- [ ] Verify system clock sync (NTP) and compare with broker server time during startup
+
+### Epic 0.8 — Phase 0 Testing
+
+- [ ] Unit tests for data normalization (valid data, edge cases)
+- [ ] Unit tests for data validation (malformed data rejection)
+- [ ] Unit tests for config loading and validation
+- [ ] Integration test: WebSocket connect → receive bar → publish to Redis
+- [ ] Run end-to-end smoke test: boot → connect to Alpaca paper → receive live data → events in Redis → structured JSON logs
+
+---
+
+## Phase 1: Strategy Engine + Event Store
+
+**Goal:** Strategy runs on live data and produces signals (no trading yet).
+**Deliverable:** System produces and persists signals in real-time. Queryable from the database.
+
+### Epic 1.1 — Strategy Interface (Plugin Contract)
+
+- [ ] Define `Strategy` abstract base class with methods: `on_bar()`, `on_tick()`, `on_fill()`, `on_start()`, `on_stop()`
+- [ ] Define `Signal` Pydantic model (type enum: ENTRY_LONG/SHORT, EXIT, SCALE_IN/OUT; symbol, quantity, price, stop_loss, take_profit, reason, urgency, metadata)
+- [ ] Define `StrategyConfig` model (name, symbols, parameters dict, timeframe)
+- [ ] Define `StrategyContext` (passed to `on_start` — config, historical warmup data, current positions)
+- [ ] Document the plugin contract and rules (pure functions, no broker/DB access)
+
+### Epic 1.2 — Strategy Engine (Plugin Host)
+
+- [ ] Implement strategy loader: discover and instantiate strategy plugins from config
+- [ ] Implement data routing: subscribe to Redis Streams, route `Bar`/`Tick` events to appropriate strategies based on symbol
+- [ ] Implement `on_start()` lifecycle: provide warmup data (historical bars) and portfolio state
+- [ ] Implement `on_stop()` lifecycle: clean shutdown on market close or system stop
+- [ ] Implement `on_fill()` routing: forward fill events to the originating strategy
+- [ ] Implement strategy state serialization (save/restore on restart)
+- [ ] Log strategy state changes for debugging/replay
+
+### Epic 1.3 — First Strategy Implementation
+
+- [ ] Implement a simple strategy (e.g., SMA crossover or mean reversion) as a plugin
+- [ ] Make strategy parameters configurable via YAML config
+- [ ] Validate strategy produces expected signals on known historical data
+
+### Epic 1.4 — Event Store (PostgreSQL)
+
+- [ ] Create `events` table schema (id, event_type, timestamp, source, payload JSONB, strategy_id, symbol)
+- [ ] Create indexes: (event_type, timestamp), (symbol, timestamp), (strategy_id, timestamp)
+- [ ] Implement async event writer: subscribe to Redis Streams → persist to PostgreSQL
+- [ ] Implement event replay: query events by time range, type, symbol
+- [ ] Plan table partitioning strategy (by month) for future scalability
+- [ ] Implement fallback: write events to local file if PostgreSQL is unreachable
+
+### Epic 1.5 — Phase 1 Testing
+
+- [ ] Unit tests for strategy logic (SMA crossover) with synthetic bar sequences
+- [ ] Unit tests for signal generation edge cases (exactly at threshold, just above/below)
+- [ ] Integration test: bar event → strategy engine → signal emitted → persisted to DB
+- [ ] Integration test: event store write and replay round-trip
+
+---
+
+## Phase 2a: Order Management (Core)
+
+**Goal:** Core order, risk, and kill switch logic — tested in isolation before broker integration.
+**Milestone:** All order domain models defined, risk checks pass unit tests, kill switch logic verified.
+
+### Epic 2.1 — Order Domain Models
+
+- [ ] Define `Order` Pydantic model (id, broker_id, symbol, side, type, quantity, limit_price, stop_price, TIF, status enum, filled_qty, avg_fill_price, strategy_id, parent_order_id, tags)
+- [ ] Define `OrderStatus` enum (PENDING_NEW, NEW, PARTIALLY_FILLED, FILLED, PENDING_CANCEL, CANCELLED, REJECTED, EXPIRED)
+- [ ] Define `Position` Pydantic model (symbol, quantity, avg_entry_price, current_price, unrealized_pnl, realized_pnl, strategy_id)
+- [ ] Define `AccountInfo` model (equity, buying_power, cash, positions_value)
+- [ ] Define `RiskEnvelope` model (all 10 risk limit fields from blueprint §5.5)
+
+### Epic 2.2 — Order Manager
+
+- [ ] Implement signal-to-order translation (Signal → Order with correct type, size, price, TIF)
+- [ ] Implement order lifecycle state machine (PENDING_NEW → NEW → FILLED/CANCELLED/REJECTED)
+- [ ] Implement partial fill handling (update filled_qty, check completion)
+- [ ] Implement bracket order support (entry + stop-loss + take-profit as linked orders)
+- [ ] Implement OCO (One-Cancels-Other) logic for bracket orders
+- [ ] Implement internal order book (track all open orders)
+- [ ] Implement position tracker (update positions on fills, calculate P&L)
+- [ ] Implement P&L calculation: unrealized (mark-to-market) and realized (on fill)
+- [ ] Use `Decimal` for all monetary calculations — zero floating point
+- [ ] Implement position sizing module (fixed fractional method, configurable risk-per-trade percentage)
+- [ ] Implement slippage tracking (record intended price from signal, compare with actual fill price)
+- [ ] Generate unique `client_order_id` for each order to prevent broker-side duplicates
+
+### Epic 2.3 — Risk Manager
+
+- [ ] Implement risk manager framework (receive proposed order + portfolio state → approve/reject with reason)
+- [ ] Implement Check 1: Time check (market open? within configured trading window?)
+- [ ] Implement Check 2: Symbol check (allowed list? currently halted?)
+- [ ] Implement Check 3: Order sanity check (positive quantity? limit price within % of market?)
+- [ ] Implement Check 4: Position limit check (would exceed max position size per symbol?)
+- [ ] Implement Check 5: Portfolio exposure check (would exceed max total exposure?)
+- [ ] Implement Check 6: Daily loss check (realized + unrealized P&L below daily loss limit?)
+- [ ] Implement Check 7: Trade count check (exceeded max trades per day?)
+- [ ] Implement Check 8: Buying power check (sufficient cash/margin?)
+- [ ] Implement Check 9: Max order value check (single order dollar value within limit?)
+- [ ] Implement Check 10: Duplicate order check (identical order sent in last N seconds?)
+- [ ] Implement risk check pipeline (run all checks in sequence, short-circuit on first rejection)
+- [ ] Log every risk decision (approved/rejected with all check values)
+
+### Epic 2.4 — Kill Switch
+
+- [ ] Implement kill switch function: cancel all open orders
+- [ ] Implement kill switch function: close all positions with market orders
+- [ ] Implement kill switch function: disable all new order submission
+- [ ] Implement kill switch function: send emergency alert
+- [ ] Implement kill switch trigger: automatic (daily loss circuit breaker at -5%)
+- [ ] Implement kill switch trigger: API endpoint (for mobile app / direct call)
+- [ ] Implement safe mode: after kill switch, system monitors but does not trade
+- [ ] Implement re-enable trading (explicit action required to exit safe mode)
+
+---
+
+## Phase 2b: Order Management (Execution + Wiring)
+
+**Goal:** Full trading loop in Alpaca paper trading environment.
+**Milestone:** Signals lead to correct orders, fills are tracked, positions are accurate, risk limits enforced.
+
+### Epic 2.5 — Execution Gateway
+
+- [ ] Define `BrokerAdapter` abstract interface (connect, disconnect, get_account, get_positions, submit_order, cancel_order, get_order_status, subscribe_order_updates)
+- [ ] Implement `AlpacaAdapter` using alpaca-py SDK
+- [ ] Implement order submission (translate internal Order → Alpaca API call)
+- [ ] Implement order cancellation
+- [ ] Implement order status polling (fallback for missed WebSocket updates)
+- [ ] Implement order update WebSocket subscription (real-time fill/cancel/reject events)
+- [ ] Implement rate limiter (track and respect Alpaca's 200 requests/minute limit)
+- [ ] Implement circuit breaker: after 3 consecutive broker API errors, stop sending orders and alert
+
+### Epic 2.6 — Position Reconciliation
+
+- [ ] Implement startup reconciliation: query broker for positions → compare with internal state → alert on discrepancy
+- [ ] Implement periodic reconciliation (every hour during market hours)
+- [ ] Implement end-of-day reconciliation (final check after market close)
+- [ ] Define discrepancy handling policy (alert, and optionally trigger kill switch)
+
+### Epic 2.7 — System Wiring (Hot Path)
+
+- [ ] Wire the synchronous hot path: Market Data → Strategy Engine → Signal → Risk Manager → Order Manager → Execution Gateway
+- [ ] Wire fill events back: Execution Gateway → Order Manager → Strategy Engine (on_fill)
+- [ ] Wire asynchronous path: all events → Event Store (persist)
+- [ ] Implement boot sequence: authenticate → reconcile → subscribe data → start strategies
+- [ ] Set up task scheduler (APScheduler) for pre-market boot, post-market shutdown, and periodic reconciliation
+- [ ] Implement hot-path fallback if Redis is unavailable (direct in-process event routing)
+
+### Epic 2.8 — Phase 2 Testing
+
+- [ ] Unit tests: each of the 10 risk checks individually (approve and reject cases)
+- [ ] Unit tests: kill switch cancels orders, closes positions, disables trading
+- [ ] Unit tests: order lifecycle state transitions
+- [ ] Unit tests: position tracking after series of buys/sells/partial fills
+- [ ] Unit tests: P&L calculation accuracy with `Decimal`
+- [ ] Integration test: signal → risk check → order → fill → position update (full loop)
+- [ ] Integration test: reconciliation detects deliberate discrepancy
+- [ ] E2E: run full system against Alpaca paper trading for 1+ trading day
+- [ ] E2E: verify paper trading results match expected behavior
+
+---
+
+## Phase 3: Notifications + Monitoring
+
+**Goal:** Real-time awareness of system activity at all times.
+**Deliverable:** Push notifications on trades, daily email report, Grafana dashboard with key metrics.
+
+### Epic 3.1 — Notification Service
+
+- [ ] Define notification routing rules (event type + priority → channels)
+- [ ] Implement push notification sender (Firebase Cloud Messaging / FCM)
+- [ ] Implement email sender (SendGrid API)
+- [ ] Implement SMS sender (Twilio API)
+- [ ] Implement notification router: subscribe to event bus → apply rules → dispatch to channels
+- [ ] Implement notification rate limiting (batch fills if > N per minute; never batch critical alerts)
+- [ ] Implement notification priority levels: LOW, NORMAL, HIGH, CRITICAL
+- [ ] Configure notification rules per blueprint §10.3 (fill → push; daily loss approaching → push+SMS; kill switch → push+SMS+email; EOD → email)
+
+### Epic 3.2 — Prometheus Metrics
+
+- [ ] Instrument: order count (submitted, filled, rejected, cancelled)
+- [ ] Instrument: P&L (realized, unrealized, daily total)
+- [ ] Instrument: latency histograms (data-to-signal, signal-to-order, order-to-fill)
+- [ ] Instrument: error counts by category (data, broker, system)
+- [ ] Instrument: active positions count, total exposure
+- [ ] Expose `/metrics` endpoint for Prometheus scraping
+
+### Epic 3.3 — Grafana Dashboard
+
+- [ ] Set up Prometheus container in Docker Compose
+- [ ] Set up Grafana container in Docker Compose
+- [ ] Add Loki container to Docker Compose for structured log aggregation
+- [ ] Create trading dashboard: P&L chart, position count, exposure, order flow
+- [ ] Create system health dashboard: latency, error rates, connectivity status, uptime
+- [ ] Configure Grafana alerts for anomalies (latency spike, error rate threshold)
+
+### Epic 3.4 — End-of-Day Report
+
+- [ ] Implement EOD report generator: query day's events from Event Store
+- [ ] Generate executive summary (total P&L, trade count, win rate, avg win/loss, largest win/loss)
+- [ ] Generate trade detail table (entry/exit time, symbol, side, qty, prices, P&L, slippage, fees)
+- [ ] Generate risk metrics section (max intraday drawdown, max exposure, risk limit near-misses)
+- [ ] Generate system health section (uptime, data gaps, order rejections, error count)
+- [ ] Format as HTML email + CSV attachment
+- [ ] Schedule EOD report to run after market close (4:15 PM ET)
+
+### Epic 3.5 — Phase 3 Testing
+
+- [ ] Unit tests: notification routing rules
+- [ ] Unit tests: EOD report calculations
+- [ ] Integration test: event triggers correct notification channel
+- [ ] Verify Grafana dashboards display data correctly with sample metrics
+
+---
+
+## Phase 4: Mobile App
+
+**Goal:** Monitor and intervene from your phone.
+**Deliverable:** Mobile app shows positions/P&L, can close positions and activate kill switch.
+
+### Epic 4.1 — FastAPI Backend
+
+- [ ] Set up FastAPI project structure with Pydantic request/response models
+- [ ] Implement JWT authentication (short-lived access tokens + refresh tokens)
+- [ ] Implement MFA verification endpoint (TOTP for kill switch actions)
+- [ ] Implement endpoint: `GET /account` — account value, buying power, daily P&L
+- [ ] Implement endpoint: `GET /positions` — all open positions with P&L
+- [ ] Implement endpoint: `GET /orders` — active orders with status
+- [ ] Implement endpoint: `GET /trades` — today's completed trades
+- [ ] Implement endpoint: `POST /orders/{id}/cancel` — cancel specific order
+- [ ] Implement endpoint: `POST /positions/{symbol}/close` — close specific position
+- [ ] Implement endpoint: `POST /kill-switch` — activate kill switch (requires MFA)
+- [ ] Implement endpoint: `POST /kill-switch/reset` — re-enable trading (requires MFA)
+- [ ] Implement endpoint: `GET /system/status` — system health (GREEN/YELLOW/RED)
+- [ ] Implement WebSocket endpoint for real-time position/P&L updates
+- [ ] Add request validation, error handling, and rate limiting
+- [ ] Generate OpenAPI docs automatically
+
+### Epic 4.2 — Flutter Mobile App
+
+- [ ] Set up Flutter project (iOS + Android)
+- [ ] Implement secure storage for auth tokens (Keychain / Keystore)
+- [ ] Implement login screen with biometric authentication
+- [ ] Implement Dashboard screen: account value, buying power, daily P&L, system status indicator
+- [ ] Implement Positions screen: list with entry price, current price, unrealized P&L, "Close" button per position
+- [ ] Implement Orders screen: active orders with cancel button
+- [ ] Implement Trade Log screen: today's trades, historical search
+- [ ] Implement Kill Switch screen: prominent red button, MFA confirmation dialog
+- [ ] Implement "Close All Positions" button on Positions screen
+- [ ] Integrate FCM for push notifications
+- [ ] Implement direct-to-Alpaca fallback (separate read-only API key, stored securely, for when server is unreachable)
+
+### Epic 4.3 — API Deployment
+
+- [ ] Add FastAPI service to Docker Compose
+- [ ] Configure TLS termination (via reverse proxy or ALB in production)
+- [ ] Load test API endpoints under simulated mobile app usage
+
+### Epic 4.4 — Phase 4 Testing
+
+- [ ] Unit tests: all API endpoint logic
+- [ ] Unit tests: JWT auth flow (token generation, refresh, expiry)
+- [ ] Integration test: mobile app → API → kill switch → system enters safe mode
+- [ ] Integration test: close position from API → order submitted → position closed
+- [ ] Manual test: full app flow on physical device (iOS and/or Android)
+
+---
+
+## Phase 5: Production Deployment
+
+**Goal:** Go live with real money, cautiously.
+**Deliverable:** Live trading system on AWS with full monitoring, alerting, watchdog, and intervention capability.
+
+### Epic 5.1 — AWS Infrastructure
+
+- [ ] Create VPC with public and private subnets in us-east-1
+- [ ] Set up NAT Gateway for outbound access from private subnet
+- [ ] Provision EC2 instance (c5.large) in private subnet for trading engine
+- [ ] Provision RDS PostgreSQL (db.t3.medium, Multi-AZ) in private subnet
+- [ ] Provision ElastiCache Redis (cache.t3.micro) in private subnet
+- [ ] Provision ALB in public subnet for mobile API
+- [ ] Configure security groups (strict: only necessary ports/IPs)
+- [ ] Configure IAM role for EC2 (least privilege: Secrets Manager read, S3 write, CloudWatch write)
+- [ ] Set up S3 bucket for log archives and backups (encrypted)
+
+### Epic 5.2 — Secrets & Security
+
+- [ ] Store Alpaca live API keys in AWS Secrets Manager
+- [ ] Store separate API keys: trading engine (full), mobile app (read+close), watchdog (read+emergency close)
+- [ ] Configure system to read secrets from Secrets Manager (not env vars or config files)
+- [ ] Disable password-based SSH; key-based only
+- [ ] Enable 2FA on AWS, GitHub, Alpaca accounts
+- [ ] Enable RDS encryption at rest
+- [ ] Enable ElastiCache in-transit encryption
+- [ ] Configure TLS 1.3 on ALB
+
+### Epic 5.3 — Watchdog
+
+- [ ] Implement watchdog as AWS Lambda (or separate lightweight EC2 in us-west-2)
+- [ ] Watchdog pings trading engine health endpoint every 1 minute during market hours
+- [ ] After 3 consecutive failures: send SMS + push emergency alert
+- [ ] After 3 consecutive failures: optionally call Alpaca API directly to cancel orders and close positions
+- [ ] After 3 consecutive failures: optionally trigger EC2 auto-restart
+- [ ] Store watchdog's own Alpaca API key in Secrets Manager (separate from trading engine)
+
+### Epic 5.4 — CI/CD Pipeline
+
+- [ ] Set up GitHub Actions: lint, type check, unit tests, integration tests on push
+- [ ] Build Docker images and push to AWS ECR on merge to main
+- [ ] Auto-deploy to paper trading environment on merge to main
+- [ ] Manual approval gate before deploying to live environment
+- [ ] Enforce rule: no deployments during market hours (pipeline guard)
+- [ ] Tag every deployment with Git commit SHA
+- [ ] Configure dependency vulnerability scanning (Dependabot or Snyk)
+
+### Epic 5.5 — Monitoring & Alerting (Production)
+
+- [ ] Configure CloudWatch alarms: EC2 health, CPU > 80%, disk > 80%, memory
+- [ ] Configure CloudWatch alarm: application error rate threshold
+- [ ] Set up Grafana Loki for centralized log aggregation (or ship JSON logs to CloudWatch Logs)
+- [ ] Verify Prometheus + Grafana dashboards work against production data
+- [ ] Set up backup schedule: daily RDS snapshots, S3 lifecycle policies
+
+### Epic 5.6 — Go-Live Checklist
+
+- [ ] Paper traded for at least 2 full weeks with zero bugs
+- [ ] All 10 risk limits individually tested (tripped and verified)
+- [ ] Kill switch tested: manual (from app) and automatic (from risk breach)
+- [ ] Reconciliation passes at end-of-day in paper mode
+- [ ] Pre-market boot sequence completes without intervention
+- [ ] Post-market shutdown and EOD report works
+- [ ] Mobile app connects, displays data, closes positions, triggers kill switch
+- [ ] Watchdog detects simulated engine failure and alerts
+- [ ] RDS Multi-AZ failover tested
+- [ ] Database backup and restore tested
+- [ ] Start with 1/10th intended position sizes for first week
+- [ ] Verify: fills match expectations, P&L accurate, notifications work, reconciliation passes
+- [ ] Gradually increase position sizes over 2–4 weeks
+
+### Epic 5.7 — Regulatory & Operational Setup
+
+- [ ] Configure PDT tracking (if margin account < $25k)
+- [ ] Configure wash sale flagging for tax reporting
+- [ ] Subscribe to corporate action events (splits, dividends) and handle position/data adjustments
+- [ ] Document emergency procedures (system down, unauthorized trades, security breach)
+- [ ] Export trade records in tax-ready format (CSV: date, symbol, action, qty, price, fees, proceeds, cost basis)
+
+---
+
+## Legend
+
+- `[ ]` — Not started
+- `[x]` — Completed
+- `[~]` — In progress (change to `[x]` when done)
+
+Update the **Progress Summary** table at the top as you complete tasks.

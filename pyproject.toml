@@ -1,0 +1,151 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "algo-trading"
+version = "0.1.0"
+description = "Production-grade algorithmic trading system for US equities"
+requires-python = ">=3.12"
+dependencies = [
+    # Broker
+    "alpaca-py>=0.38.0",
+    # Async
+    "asyncio-mqtt>=0.16.0",
+    # Event bus / cache
+    "redis>=5.2.0",
+    # Database
+    "asyncpg>=0.30.0",
+    "sqlalchemy[asyncio]>=2.0.0",
+    # API
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    # Data validation
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    # Logging
+    "structlog>=24.4.0",
+    # Scheduling
+    "apscheduler>=3.10.0",
+    # Config
+    "pyyaml>=6.0.2",
+    # Notifications
+    "httpx>=0.28.0",
+    # Utilities
+    "python-dateutil>=2.9.0",
+    "pytz>=2024.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    # Testing
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "pytest-mock>=3.14.0",
+    # Linting & formatting
+    "ruff>=0.8.0",
+    "black>=24.10.0",
+    "mypy>=1.13.0",
+    # Type stubs
+    "types-pyyaml>=6.0.12",
+    "types-redis>=4.6.0",
+    "types-python-dateutil>=2.9.0",
+    "types-pytz>=2024.2",
+    # Pre-commit
+    "pre-commit>=4.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "ANN", # flake8-annotations
+    "S",   # flake8-bandit (security)
+    "N",   # pep8-naming
+    "RUF", # ruff-specific rules
+]
+ignore = [
+    "ANN101",  # missing type annotation for self
+    "ANN102",  # missing type annotation for cls
+    "ANN204",  # missing return type for __init__
+    "S101",    # use of assert (allowed in tests)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["ANN", "S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["algo_trading"]
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+include = '\.pyi?$'
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_reexport = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+show_error_codes = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = [
+    "alpaca.*",
+    "apscheduler.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = [
+    "--strict-markers",
+    "--tb=short",
+    "--cov=algo_trading",
+    "--cov-report=term-missing",
+    "--cov-report=html",
+]
+markers = [
+    "unit: unit tests (no external dependencies)",
+    "integration: integration tests (requires Redis, PostgreSQL)",
+    "e2e: end-to-end tests (requires Alpaca paper trading)",
+    "slow: tests that take more than 5 seconds",
+]
+
+[tool.coverage.run]
+source = ["src"]
+omit = ["tests/*", "*/migrations/*"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+    "pass",
+]
