@@ -7,14 +7,14 @@
 
 | Phase | Name | Status | Tasks |
 |-------|------|--------|-------|
-| 0 | Foundation | In Progress | 28/50 |
+| 0 | Foundation | In Progress | 32/50 |
 | 1 | Strategy Engine | Not Started | 0/25 |
 | 2a | Order Management (Core) | Not Started | 0/38 |
 | 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
 | 4 | Mobile App | Not Started | 0/34 |
 | 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **28/258** |
+| **Total** | | | **32/258** |
 
 ---
 
@@ -68,10 +68,10 @@
 
 ### Epic 0.6 — Event Bus Abstraction
 
-- [ ] Define `EventBus` interface (publish, subscribe, acknowledge)
-- [ ] Implement Redis Streams backend for EventBus
-- [ ] Implement consumer group management for reliable delivery
-- [ ] Handle Redis connection failures gracefully (log to file as fallback)
+- [x] Define `EventBus` interface (publish, subscribe, acknowledge)
+- [x] Implement Redis Streams backend for EventBus
+- [x] Implement consumer group management for reliable delivery
+- [x] Handle Redis connection failures gracefully (log to file as fallback)
 
 ### Epic 0.7 — Market Data Handler
 
