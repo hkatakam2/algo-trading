@@ -8,7 +8,7 @@
 | Phase | Name | Status | Tasks |
 |-------|------|--------|-------|
 | 0 | Foundation | Complete | 50/50 |
-| 1 | Strategy Engine | In Progress | 12/25 |
+| 1 | Strategy Engine | Complete | 25/25 |
 | 2a | Order Management (Core) | Not Started | 0/38 |
 | 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
@@ -124,9 +124,9 @@
 
 ### Epic 1.3 — First Strategy Implementation
 
-- [ ] Implement a simple strategy (e.g., SMA crossover or mean reversion) as a plugin
-- [ ] Make strategy parameters configurable via YAML config
-- [ ] Validate strategy produces expected signals on known historical data
+- [x] Implement a simple strategy (e.g., SMA crossover or mean reversion) as a plugin
+- [x] Make strategy parameters configurable via YAML config
+- [x] Validate strategy produces expected signals on known historical data
 
 ### Epic 1.4 — Event Store (PostgreSQL)
 
@@ -139,10 +139,10 @@
 
 ### Epic 1.5 — Phase 1 Testing
 
-- [ ] Unit tests for strategy logic (SMA crossover) with synthetic bar sequences
-- [ ] Unit tests for signal generation edge cases (exactly at threshold, just above/below)
-- [ ] Integration test: bar event → strategy engine → signal emitted → persisted to DB
-- [ ] Integration test: event store write and replay round-trip
+- [x] Unit tests for strategy logic (SMA crossover) with synthetic bar sequences
+- [x] Unit tests for signal generation edge cases (exactly at threshold, just above/below)
+- [x] Integration test: bar event → strategy engine → signal emitted → persisted to DB
+- [x] Integration test: event store write and replay round-trip
 
 ---
 
@@ -153,11 +153,11 @@
 
 ### Epic 2.1 — Order Domain Models
 
-- [ ] Define `Order` Pydantic model (id, broker_id, symbol, side, type, quantity, limit_price, stop_price, TIF, status enum, filled_qty, avg_fill_price, strategy_id, parent_order_id, tags)
-- [ ] Define `OrderStatus` enum (PENDING_NEW, NEW, PARTIALLY_FILLED, FILLED, PENDING_CANCEL, CANCELLED, REJECTED, EXPIRED)
-- [ ] Define `Position` Pydantic model (symbol, quantity, avg_entry_price, current_price, unrealized_pnl, realized_pnl, strategy_id)
-- [ ] Define `AccountInfo` model (equity, buying_power, cash, positions_value)
-- [ ] Define `RiskEnvelope` model (all 10 risk limit fields from blueprint §5.5)
+- [x] Define `Order` Pydantic model (id, broker_id, symbol, side, type, quantity, limit_price, stop_price, TIF, status enum, filled_qty, avg_fill_price, strategy_id, parent_order_id, tags)
+- [x] Define `OrderStatus` enum (PENDING_NEW, NEW, PARTIALLY_FILLED, FILLED, PENDING_CANCEL, CANCELLED, REJECTED, EXPIRED)
+- [x] Define `Position` Pydantic model (symbol, quantity, avg_entry_price, current_price, unrealized_pnl, realized_pnl, strategy_id)
+- [x] Define `AccountInfo` model (equity, buying_power, cash, positions_value)
+- [x] Define `RiskEnvelope` model (all 10 risk limit fields from blueprint §5.5)
 
 ### Epic 2.2 — Order Manager
 
