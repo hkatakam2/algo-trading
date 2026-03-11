@@ -12,6 +12,8 @@ services:
     environment:
       POSTGRES_HOST: postgres
       REDIS_HOST: redis
+    volumes:
+      - trading-logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -64,6 +66,7 @@ services:
 volumes:
   postgres-data:
   redis-data:
+  trading-logs:
 
 networks:
   algo-net:

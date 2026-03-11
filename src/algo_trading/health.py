@@ -10,7 +10,10 @@ import asyncpg
 import redis.asyncio as redis
 from fastapi import APIRouter, FastAPI
 
+from algo_trading.logging import get_logger
+
 router = APIRouter(tags=["health"])
+logger = get_logger("SYSTEM")
 
 _start_time: float = time.time()
 

@@ -7,14 +7,14 @@
 
 | Phase | Name | Status | Tasks |
 |-------|------|--------|-------|
-| 0 | Foundation | In Progress | 19/50 |
+| 0 | Foundation | In Progress | 24/50 |
 | 1 | Strategy Engine | Not Started | 0/25 |
 | 2a | Order Management (Core) | Not Started | 0/38 |
 | 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
 | 4 | Mobile App | Not Started | 0/34 |
 | 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **19/258** |
+| **Total** | | | **24/258** |
 
 ---
 
@@ -53,11 +53,11 @@
 
 ### Epic 0.4 — Structured Logging
 
-- [ ] Set up structured JSON logging (structlog or python-json-logger)
-- [ ] Implement correlation ID generation and propagation
-- [ ] Define log levels and categories (DATA, STRATEGY, ORDER, RISK, SYSTEM)
-- [ ] Add log rotation configuration
-- [ ] Verify logs are queryable with `jq`
+- [x] Set up structured JSON logging (structlog or python-json-logger)
+- [x] Implement correlation ID generation and propagation
+- [x] Define log levels and categories (DATA, STRATEGY, ORDER, RISK, SYSTEM)
+- [x] Add log rotation configuration
+- [x] Verify logs are queryable with `jq`
 
 ### Epic 0.5 — Domain Models (Shared)
 

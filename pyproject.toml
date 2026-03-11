@@ -115,6 +115,7 @@ plugins = ["pydantic.mypy"]
 module = [
     "alpaca.*",
     "apscheduler.*",
+    "structlog.*",
 ]
 ignore_missing_imports = true
 
