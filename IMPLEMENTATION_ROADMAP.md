@@ -7,14 +7,14 @@
 
 | Phase | Name | Status | Tasks |
 |-------|------|--------|-------|
-| 0 | Foundation | In Progress | 32/50 |
+| 0 | Foundation | Complete | 50/50 |
 | 1 | Strategy Engine | Not Started | 0/25 |
 | 2a | Order Management (Core) | Not Started | 0/38 |
 | 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
 | 4 | Mobile App | Not Started | 0/34 |
 | 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **32/258** |
+| **Total** | | | **50/258** |
 
 ---
 
@@ -76,26 +76,26 @@
 ### Epic 0.7 — Market Data Handler
 
 - [ ] Set up Alpaca paper trading account and obtain API keys
-- [ ] Implement WebSocket connection to Alpaca data stream
-- [ ] Implement subscription management (subscribe/unsubscribe symbols)
-- [ ] Implement data normalization: raw Alpaca messages → internal `Bar` model
-- [ ] Implement data normalization: raw Alpaca messages → internal `Tick`/`Quote` model
-- [ ] Implement data validation (reject negative prices, future timestamps, missing fields)
-- [ ] Implement exponential backoff reconnection on WebSocket disconnect
-- [ ] Implement gap detection: query REST API for missed bars after reconnect
-- [ ] Implement stale data detection (no data for symbol in N seconds → `DataStale` event)
-- [ ] Publish normalized events to Redis Streams (event bus)
-- [ ] Implement heartbeat tracking per symbol
-- [ ] Implement trading halt detection and propagation (publish `TradingHalt`/`TradingResume` events)
-- [ ] Verify system clock sync (NTP) and compare with broker server time during startup
+- [x] Implement WebSocket connection to Alpaca data stream
+- [x] Implement subscription management (subscribe/unsubscribe symbols)
+- [x] Implement data normalization: raw Alpaca messages → internal `Bar` model
+- [x] Implement data normalization: raw Alpaca messages → internal `Tick`/`Quote` model
+- [x] Implement data validation (reject negative prices, future timestamps, missing fields)
+- [x] Implement exponential backoff reconnection on WebSocket disconnect
+- [x] Implement gap detection: query REST API for missed bars after reconnect
+- [x] Implement stale data detection (no data for symbol in N seconds → `DataStale` event)
+- [x] Publish normalized events to Redis Streams (event bus)
+- [x] Implement heartbeat tracking per symbol
+- [x] Implement trading halt detection and propagation (publish `TradingHalt`/`TradingResume` events)
+- [x] Verify system clock sync (NTP) and compare with broker server time during startup
 
 ### Epic 0.8 — Phase 0 Testing
 
-- [ ] Unit tests for data normalization (valid data, edge cases)
-- [ ] Unit tests for data validation (malformed data rejection)
-- [ ] Unit tests for config loading and validation
-- [ ] Integration test: WebSocket connect → receive bar → publish to Redis
-- [ ] Run end-to-end smoke test: boot → connect to Alpaca paper → receive live data → events in Redis → structured JSON logs
+- [x] Unit tests for data normalization (valid data, edge cases)
+- [x] Unit tests for data validation (malformed data rejection)
+- [x] Unit tests for config loading and validation
+- [x] Integration test: WebSocket connect → receive bar → publish to Redis
+- [x] Run end-to-end smoke test: boot → connect to Alpaca paper → receive live data → events in Redis → structured JSON logs
 
 ---
 
