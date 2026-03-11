@@ -10,9 +10,11 @@ from algo_trading.strategy.models import (
     StrategyContext,
     StrategyPluginConfig,
 )
+from algo_trading.strategy.sma_crossover import SMACrossover
 
 __all__ = [
     "PositionInfo",
+    "SMACrossover",
     "Signal",
     "SignalType",
     "SignalUrgency",

@@ -24,7 +24,17 @@ strategy:
   # Maximum number of concurrent strategies
   max_concurrent_strategies: 5
   # Strategy-specific parameters are defined per strategy plugin
-  plugins: {}
+  plugins:
+    sma_crossover:
+      class: "algo_trading.strategy.sma_crossover.SMACrossover"
+      symbols: ["AAPL", "MSFT"]
+      timeframe: "5m"
+      parameters:
+        fast_period: 10
+        slow_period: 30
+        quantity: 10
+        stop_loss_pct: "0.02"
+        take_profit_pct: "0.05"
 
 # --- Risk Limits (RiskEnvelope) ---
 risk:
