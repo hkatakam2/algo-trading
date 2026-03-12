@@ -119,6 +119,14 @@ data/
 .ipynb_checkpoints/
 *.ipynb
 
+# Node / React Native
+node_modules/
+mobile/.expo/
+mobile/.expo-shared/
+mobile/dist/
+mobile/web-build/
+mobile/coverage/
+
 # Temporary files
 *.tmp
 *.temp
