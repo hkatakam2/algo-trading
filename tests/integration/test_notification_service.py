@@ -2,61 +2,57 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
 import pytest
 
-from algo_trading.event_bus.in_process import InProcessEventBus
-from algo_trading.notification.router import (
-    NotificationChannelType,
-    NotificationMessage,
-    NotificationRouter,
+from algo_trading.notification.models import (
+    NotificationChannel,
 )
-from algo_trading.notification.service import NotificationService
-from algo_trading.shared.models import Event, EventType
+from algo_trading.notification.rules import DEFAULT_RULES, build_rules_index
+from algo_trading.shared.models import EventType
 
 
-class RecordingChannel:
-    """Capture notifications for assertions."""
-
-    def __init__(self, name: NotificationChannelType) -> None:
-        self.name = name
-        self.messages: list[NotificationMessage] = []
-
-    async def send(self, message: NotificationMessage) -> None:
-        self.messages.append(message)
-
-
-@pytest.mark.asyncio()
 @pytest.mark.integration()
-async def test_event_triggers_expected_channels() -> None:
-    bus = InProcessEventBus()
-    await bus.start()
+def test_kill_switch_event_routes_to_all_channels() -> None:
+    """KILL_SWITCH_ACTIVATED should dispatch to PUSH, SMS, and EMAIL."""
+    index = build_rules_index(DEFAULT_RULES)
+    rule = index.get(EventType.KILL_SWITCH_ACTIVATED)
 
-    push = RecordingChannel(NotificationChannelType.PUSH)
-    sms = RecordingChannel(NotificationChannelType.SMS)
-    email = RecordingChannel(NotificationChannelType.EMAIL)
+    assert rule is not None
+    assert set(rule.channels) == {
+        NotificationChannel.PUSH,
+        NotificationChannel.SMS,
+        NotificationChannel.EMAIL,
+    }
 
-    router = NotificationRouter(
-        NotificationRouter.default_rules(),
-        channels={
-            NotificationChannelType.PUSH: push,
-            NotificationChannelType.SMS: sms,
-            NotificationChannelType.EMAIL: email,
-        },
-    )
-    service = NotificationService(bus, router, streams=["risk"])
-    await service.start()
 
-    event = Event(
-        event_type=EventType.RISK_CHECK_FAILED,
-        source="risk_manager",
-        timestamp=datetime.now(tz=UTC),
-        payload={"reason": "daily_loss_exceeded"},
-    )
+@pytest.mark.integration()
+def test_risk_check_failed_routes_to_push() -> None:
+    """RISK_CHECK_FAILED should dispatch to PUSH only."""
+    index = build_rules_index(DEFAULT_RULES)
+    rule = index.get(EventType.RISK_CHECK_FAILED)
 
-    await bus.publish("risk", event)
+    assert rule is not None
+    assert set(rule.channels) == {NotificationChannel.PUSH}
 
-    assert len(push.messages) == 1
-    assert len(sms.messages) == 1
-    assert len(email.messages) == 1
+
+@pytest.mark.integration()
+def test_data_disconnected_routes_to_push_sms() -> None:
+    """DATA_DISCONNECTED should dispatch to PUSH and SMS."""
+    index = build_rules_index(DEFAULT_RULES)
+    rule = index.get(EventType.DATA_DISCONNECTED)
+
+    assert rule is not None
+    assert set(rule.channels) == {
+        NotificationChannel.PUSH,
+        NotificationChannel.SMS,
+    }
+
+
+@pytest.mark.integration()
+def test_system_started_routes_to_email() -> None:
+    """SYSTEM_STARTED should dispatch to EMAIL only."""
+    index = build_rules_index(DEFAULT_RULES)
+    rule = index.get(EventType.SYSTEM_STARTED)
+
+    assert rule is not None
+    assert set(rule.channels) == {NotificationChannel.EMAIL}

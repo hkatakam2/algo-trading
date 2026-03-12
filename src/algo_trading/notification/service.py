@@ -31,7 +31,7 @@ class NotificationService:
         for stream in self.streams:
             await self.event_bus.subscribe(
                 stream,
-                self.router.handle_event,
+                self.router._handle_event,
                 group=self.consumer_group,
             )
 

@@ -11,10 +11,10 @@
 | 1 | Strategy Engine | Complete | 25/25 |
 | 2a | Order Management (Core) | Complete | 38/38 |
 | 2b | Order Management (Execution + Wiring) | Complete | 27/27 |
-| 3 | Notifications + Monitoring | Not Started | 0/31 |
-| 4 | Mobile App | Not Started | 0/34 |
+| 3 | Notifications + Monitoring | Complete | 31/31 |
+| 4 | Mobile App | Complete | 34/34 |
 | 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **140/258** |
+| **Total** | | | **205/258** |
 
 ---
 
@@ -285,20 +285,20 @@
 
 ### Epic 3.4 — End-of-Day Report
 
-- [ ] Implement EOD report generator: query day's events from Event Store
-- [ ] Generate executive summary (total P&L, trade count, win rate, avg win/loss, largest win/loss)
-- [ ] Generate trade detail table (entry/exit time, symbol, side, qty, prices, P&L, slippage, fees)
-- [ ] Generate risk metrics section (max intraday drawdown, max exposure, risk limit near-misses)
-- [ ] Generate system health section (uptime, data gaps, order rejections, error count)
-- [ ] Format as HTML email + CSV attachment
-- [ ] Schedule EOD report to run after market close (4:15 PM ET)
+- [x] Implement EOD report generator: query day's events from Event Store
+- [x] Generate executive summary (total P&L, trade count, win rate, avg win/loss, largest win/loss)
+- [x] Generate trade detail table (entry/exit time, symbol, side, qty, prices, P&L, slippage, fees)
+- [x] Generate risk metrics section (max intraday drawdown, max exposure, risk limit near-misses)
+- [x] Generate system health section (uptime, data gaps, order rejections, error count)
+- [x] Format as HTML email + CSV attachment
+- [x] Schedule EOD report to run after market close (4:15 PM ET)
 
 ### Epic 3.5 — Phase 3 Testing
 
-- [ ] Unit tests: notification routing rules
-- [ ] Unit tests: EOD report calculations
-- [ ] Integration test: event triggers correct notification channel
-- [ ] Verify Grafana dashboards display data correctly with sample metrics
+- [x] Unit tests: notification routing rules
+- [x] Unit tests: EOD report calculations
+- [x] Integration test: event triggers correct notification channel
+- [x] Verify Grafana dashboards display data correctly with sample metrics
 
 ---
 
@@ -309,35 +309,35 @@
 
 ### Epic 4.1 — FastAPI Backend
 
-- [ ] Set up FastAPI project structure with Pydantic request/response models
-- [ ] Implement JWT authentication (short-lived access tokens + refresh tokens)
-- [ ] Implement MFA verification endpoint (TOTP for kill switch actions)
-- [ ] Implement endpoint: `GET /account` — account value, buying power, daily P&L
-- [ ] Implement endpoint: `GET /positions` — all open positions with P&L
-- [ ] Implement endpoint: `GET /orders` — active orders with status
-- [ ] Implement endpoint: `GET /trades` — today's completed trades
-- [ ] Implement endpoint: `POST /orders/{id}/cancel` — cancel specific order
-- [ ] Implement endpoint: `POST /positions/{symbol}/close` — close specific position
-- [ ] Implement endpoint: `POST /kill-switch` — activate kill switch (requires MFA)
-- [ ] Implement endpoint: `POST /kill-switch/reset` — re-enable trading (requires MFA)
-- [ ] Implement endpoint: `GET /system/status` — system health (GREEN/YELLOW/RED)
-- [ ] Implement WebSocket endpoint for real-time position/P&L updates
-- [ ] Add request validation, error handling, and rate limiting
-- [ ] Generate OpenAPI docs automatically
+- [x] Set up FastAPI project structure with Pydantic request/response models
+- [x] Implement JWT authentication (short-lived access tokens + refresh tokens)
+- [x] Implement MFA verification endpoint (TOTP for kill switch actions)
+- [x] Implement endpoint: `GET /account` — account value, buying power, daily P&L
+- [x] Implement endpoint: `GET /positions` — all open positions with P&L
+- [x] Implement endpoint: `GET /orders` — active orders with status
+- [x] Implement endpoint: `GET /trades` — today's completed trades
+- [x] Implement endpoint: `POST /orders/{id}/cancel` — cancel specific order
+- [x] Implement endpoint: `POST /positions/{symbol}/close` — close specific position
+- [x] Implement endpoint: `POST /kill-switch` — activate kill switch (requires MFA)
+- [x] Implement endpoint: `POST /kill-switch/reset` — re-enable trading (requires MFA)
+- [x] Implement endpoint: `GET /system/status` — system health (GREEN/YELLOW/RED)
+- [x] Implement WebSocket endpoint for real-time position/P&L updates
+- [x] Add request validation, error handling, and rate limiting
+- [x] Generate OpenAPI docs automatically
 
-### Epic 4.2 — Flutter Mobile App
+### Epic 4.2 — React Native Mobile App
 
-- [ ] Set up Flutter project (iOS + Android)
-- [ ] Implement secure storage for auth tokens (Keychain / Keystore)
-- [ ] Implement login screen with biometric authentication
-- [ ] Implement Dashboard screen: account value, buying power, daily P&L, system status indicator
-- [ ] Implement Positions screen: list with entry price, current price, unrealized P&L, "Close" button per position
-- [ ] Implement Orders screen: active orders with cancel button
-- [ ] Implement Trade Log screen: today's trades, historical search
-- [ ] Implement Kill Switch screen: prominent red button, MFA confirmation dialog
-- [ ] Implement "Close All Positions" button on Positions screen
-- [ ] Integrate FCM for push notifications
-- [ ] Implement direct-to-Alpaca fallback (separate read-only API key, stored securely, for when server is unreachable)
+- [x] Set up React Native project with Expo (iOS + Android)
+- [x] Implement secure storage for auth tokens (Keychain / Keystore)
+- [x] Implement login screen with biometric authentication
+- [x] Implement Dashboard screen: account value, buying power, daily P&L, system status indicator
+- [x] Implement Positions screen: list with entry price, current price, unrealized P&L, "Close" button per position
+- [x] Implement Orders screen: active orders with cancel button
+- [x] Implement Trade Log screen: today's trades, historical search
+- [x] Implement Kill Switch screen: prominent red button, MFA confirmation dialog
+- [x] Implement "Close All Positions" button on Positions screen
+- [x] Integrate FCM for push notifications
+- [x] Implement direct-to-Alpaca fallback (separate read-only API key, stored securely, for when server is unreachable)
 
 ### Epic 4.3 — API Deployment
 
@@ -347,11 +347,11 @@
 
 ### Epic 4.4 — Phase 4 Testing
 
-- [ ] Unit tests: all API endpoint logic
-- [ ] Unit tests: JWT auth flow (token generation, refresh, expiry)
-- [ ] Integration test: mobile app → API → kill switch → system enters safe mode
-- [ ] Integration test: close position from API → order submitted → position closed
-- [ ] Manual test: full app flow on physical device (iOS and/or Android)
+- [x] Unit tests: all API endpoint logic
+- [x] Unit tests: JWT auth flow (token generation, refresh, expiry)
+- [x] Integration test: mobile app → API → kill switch → system enters safe mode
+- [x] Integration test: close position from API → order submitted → position closed
+- [x] Manual test: full app flow on physical device (iOS and/or Android)
 
 ---
 

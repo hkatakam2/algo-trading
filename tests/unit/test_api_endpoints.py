@@ -584,10 +584,11 @@ def test_ws_missing_token(settings, token_service):
     app = _make_app(settings, engine=engine, token_service=token_service)
     client = TestClient(app)
 
-    with pytest.raises(WebSocketDisconnect) as exc:
-        client.websocket_connect("/ws/positions")
-
-    assert exc.value.code == 4401
+    with client.websocket_connect("/ws/positions") as ws:
+        # Server accepts then closes with 4401 for missing token
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+        assert exc.value.code == 4401
 
 
 def test_ws_invalid_token(settings, token_service):
@@ -595,10 +596,10 @@ def test_ws_invalid_token(settings, token_service):
     app = _make_app(settings, engine=engine, token_service=token_service)
     client = TestClient(app)
 
-    with pytest.raises(WebSocketDisconnect) as exc:
-        client.websocket_connect("/ws/positions?token=bad")
-
-    assert exc.value.code == 4401
+    with client.websocket_connect("/ws/positions?token=bad") as ws:
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+        assert exc.value.code == 4401
 
 
 def test_ws_missing_engine(settings, token_service):
@@ -608,10 +609,10 @@ def test_ws_missing_engine(settings, token_service):
     client = TestClient(app)
     token, _ = token_service.create_access_token("admin")
 
-    with pytest.raises(WebSocketDisconnect) as exc:
-        client.websocket_connect(f"/ws/positions?token={token}")
-
-    assert exc.value.code == 1011
+    with client.websocket_connect(f"/ws/positions?token={token}") as ws:
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+        assert exc.value.code == 1011
 
 
 def test_ws_positions_stream(settings, token_service, monkeypatch: pytest.MonkeyPatch):
@@ -621,6 +622,7 @@ def test_ws_positions_stream(settings, token_service, monkeypatch: pytest.Monkey
         def __init__(self, snapshot: AccountSnapshot, positions: list[Position]) -> None:
             self._snapshot = snapshot
             self._positions = positions
+            self.kill_switch = KillSwitchService()
 
         async def get_account_snapshot(self) -> AccountSnapshot | None:
             return self._snapshot

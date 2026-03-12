@@ -18,7 +18,7 @@ Event-driven architecture with event sourcing. The hot path (data → signal →
 - **Execution Gateway** — Broker adapter pattern; only component that talks to broker API (Alpaca primary, IBKR secondary)
 - **Event Store** — Persists all events to PostgreSQL for audit/replay
 - **Notification Service** — Routes events to push (FCM), email (SendGrid), SMS (Twilio) based on priority
-- **API Server** — FastAPI backend for mobile app (Flutter)
+- **API Server** — FastAPI backend for mobile app (React Native)
 - **Watchdog** — Independent health monitor (AWS Lambda) that can trigger emergency close
 
 ## Technology Stack
@@ -30,7 +30,7 @@ Event-driven architecture with event sourcing. The hot path (data → signal →
 | Event Bus | Redis Streams |
 | Database | PostgreSQL (+ TimescaleDB for market data if needed) |
 | API | FastAPI + Pydantic |
-| Mobile | Flutter |
+| Mobile | React Native |
 | Infra | AWS (EC2 c5.large in us-east-1, RDS, ElastiCache, ALB) |
 | Containers | Docker + Docker Compose |
 | Monitoring | Prometheus + Grafana, structured JSON logging → Loki |
@@ -51,7 +51,7 @@ Event-driven architecture with event sourcing. The hot path (data → signal →
 1. **Strategy Engine** — Strategy interface, plugin host, Event Store (PostgreSQL)
 2. **Order Management + Paper Trading** — Order Manager, Risk Manager, Execution Gateway, kill switch
 3. **Notifications + Monitoring** — FCM, SendGrid, Twilio, Prometheus/Grafana, EOD reports
-4. **Mobile App** — FastAPI backend, Flutter app (dashboard, positions, kill switch)
+4. **Mobile App** — FastAPI backend, React Native app (dashboard, positions, kill switch)
 5. **Production Deployment** — AWS infra, Watchdog, gradual ramp (start at 1/10th position size)
 
 ## Testing Approach

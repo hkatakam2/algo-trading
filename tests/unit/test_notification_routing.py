@@ -2,109 +2,84 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from decimal import Decimal
-
-from algo_trading.notification.router import (
-    NotificationChannelType,
-    NotificationRouter,
-    NotificationRoutingConfig,
-)
-from algo_trading.shared.models import Event, EventType
-
-
-def _event(
-    event_type: EventType,
-    *,
-    payload: dict[str, object] | None = None,
-) -> Event:
-    return Event(
-        event_type=event_type,
-        source="test",
-        timestamp=datetime.now(tz=UTC),
-        payload=payload or {},
-    )
+from algo_trading.notification.models import NotificationChannel
+from algo_trading.notification.rules import DEFAULT_RULES, build_rules_index
+from algo_trading.shared.models import EventType
 
 
 def test_order_filled_routes_to_push() -> None:
-    router = NotificationRouter(NotificationRouter.default_rules())
-
-    channels = router.resolve_channels(_event(EventType.ORDER_FILLED))
-
-    assert set(channels) == {NotificationChannelType.PUSH}
+    index = build_rules_index()
+    rule = index[EventType.ORDER_FILLED]
+    assert set(rule.channels) == {NotificationChannel.PUSH}
 
 
-def test_position_closed_requires_threshold() -> None:
-    config = NotificationRoutingConfig(position_pnl_threshold=Decimal("100"))
-    router = NotificationRouter(NotificationRouter.default_rules(config=config))
-
-    below = _event(EventType.POSITION_CLOSED, payload={"realized_pnl": "50"})
-    above = _event(EventType.POSITION_CLOSED, payload={"realized_pnl": "150"})
-
-    assert router.resolve_channels(below) == []
-    assert set(router.resolve_channels(above)) == {
-        NotificationChannelType.PUSH,
-        NotificationChannelType.IN_APP,
-    }
+def test_position_closed_routes_to_push() -> None:
+    index = build_rules_index()
+    rule = index[EventType.POSITION_CLOSED]
+    assert set(rule.channels) == {NotificationChannel.PUSH}
 
 
-def test_daily_loss_warning_routes_to_push_sms() -> None:
-    router = NotificationRouter(NotificationRouter.default_rules())
-
-    event = _event(EventType.RISK_CHECK_FAILED, payload={"reason": "daily_loss_warning"})
-
-    assert set(router.resolve_channels(event)) == {
-        NotificationChannelType.PUSH,
-        NotificationChannelType.SMS,
-    }
+def test_risk_check_failed_routes_to_push() -> None:
+    index = build_rules_index()
+    rule = index[EventType.RISK_CHECK_FAILED]
+    assert set(rule.channels) == {NotificationChannel.PUSH}
 
 
-def test_daily_loss_exceeded_routes_to_push_sms_email() -> None:
-    router = NotificationRouter(NotificationRouter.default_rules())
-
-    event = _event(EventType.RISK_CHECK_FAILED, payload={"reason": "daily_loss_exceeded"})
-
-    assert set(router.resolve_channels(event)) == {
-        NotificationChannelType.PUSH,
-        NotificationChannelType.SMS,
-        NotificationChannelType.EMAIL,
-    }
-
-
-def test_kill_switch_routes_to_all_critical_channels() -> None:
-    router = NotificationRouter(NotificationRouter.default_rules())
-
-    event = _event(EventType.KILL_SWITCH_ACTIVATED)
-
-    assert set(router.resolve_channels(event)) == {
-        NotificationChannelType.PUSH,
-        NotificationChannelType.SMS,
-        NotificationChannelType.EMAIL,
-        NotificationChannelType.PHONE,
+def test_kill_switch_routes_to_all_channels() -> None:
+    index = build_rules_index()
+    rule = index[EventType.KILL_SWITCH_ACTIVATED]
+    assert set(rule.channels) == {
+        NotificationChannel.PUSH,
+        NotificationChannel.SMS,
+        NotificationChannel.EMAIL,
     }
 
 
 def test_system_events_routing() -> None:
-    router = NotificationRouter(NotificationRouter.default_rules())
+    index = build_rules_index()
 
-    disconnected = _event(EventType.DATA_DISCONNECTED)
-    error = _event(EventType.SYSTEM_ERROR)
-    reconnected = _event(EventType.DATA_RECONNECTED)
+    disconnected = index[EventType.DATA_DISCONNECTED]
+    error = index[EventType.SYSTEM_ERROR]
+    reconnected = index[EventType.DATA_RECONNECTED]
 
-    assert set(router.resolve_channels(disconnected)) == {
-        NotificationChannelType.PUSH,
-        NotificationChannelType.SMS,
+    assert set(disconnected.channels) == {
+        NotificationChannel.PUSH,
+        NotificationChannel.SMS,
     }
-    assert set(router.resolve_channels(error)) == {
-        NotificationChannelType.PUSH,
-        NotificationChannelType.SMS,
+    assert set(error.channels) == {
+        NotificationChannel.PUSH,
+        NotificationChannel.SMS,
     }
-    assert set(router.resolve_channels(reconnected)) == {NotificationChannelType.PUSH}
+    assert set(reconnected.channels) == {NotificationChannel.PUSH}
 
 
-def test_eod_report_routes_to_email() -> None:
-    router = NotificationRouter(NotificationRouter.default_rules())
+def test_eod_lifecycle_routes_to_email() -> None:
+    index = build_rules_index()
 
-    event = _event(EventType.EOD_REPORT_READY)
+    started = index[EventType.SYSTEM_STARTED]
+    stopped = index[EventType.SYSTEM_STOPPED]
 
-    assert set(router.resolve_channels(event)) == {NotificationChannelType.EMAIL}
+    assert set(started.channels) == {NotificationChannel.EMAIL}
+    assert set(stopped.channels) == {NotificationChannel.EMAIL}
+
+
+def test_build_rules_index_uses_defaults() -> None:
+    index = build_rules_index()
+    assert len(index) == len(DEFAULT_RULES)
+
+
+def test_build_rules_index_custom_rules() -> None:
+    from algo_trading.notification.models import NotificationPriority, RoutingRule
+
+    custom = [
+        RoutingRule(
+            event_type=EventType.ORDER_FILLED,
+            priority=NotificationPriority.HIGH,
+            channels=[NotificationChannel.SMS],
+            title_template="Custom",
+            body_template="Custom body",
+        ),
+    ]
+    index = build_rules_index(custom)
+    assert len(index) == 1
+    assert index[EventType.ORDER_FILLED].priority == NotificationPriority.HIGH

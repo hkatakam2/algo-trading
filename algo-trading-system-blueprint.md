@@ -198,7 +198,7 @@ To automate something, you must first understand what you are automating in pain
    ┌───────────┐           ┌───────────┐           ┌───────────┐
    │  Broker   │           │  Mobile   │           │   Email   │
    │   API     │           │   App     │           │   / SMS   │
-   │ (Alpaca)  │           │ (Flutter) │           │           │
+   │ (Alpaca)  │           │ (React Native) │           │           │
    └───────────┘           └───────────┘           └───────────┘
 ```
 
@@ -273,7 +273,7 @@ Order
   - limit_price: Decimal? (required for LIMIT, STOP_LIMIT)
   - stop_price: Decimal? (required for STOP, STOP_LIMIT)
   - time_in_force: enum (DAY, GTC, IOC, FOK)
-  - status: enum (PENDING_NEW, NEW, PARTIALLY_FILLED, FILLED, 
+  - status: enum (PENDING_NEW, NEW, PARTIALLY_FILLED, FILLED,
                    PENDING_CANCEL, CANCELLED, REJECTED, EXPIRED)
   - filled_quantity: Decimal
   - average_fill_price: Decimal
@@ -307,7 +307,7 @@ This is the **plugin interface** — the contract your strategy code must fulfil
 interface Strategy:
   name: string
   config: StrategyConfig
-  
+
   on_bar(symbol, bar) → list<Signal>
   on_tick(symbol, tick) → list<Signal>
   on_fill(order, fill) → list<Signal>
@@ -367,7 +367,7 @@ You are a single developer building for private use. Your stack must optimize fo
 | **Time-Series Data** | **TimescaleDB** (PostgreSQL extension) or **QuestDB** | For storing and querying historical market data (bars, ticks). If your data volume is moderate (daily bars, 1-min bars for a few hundred symbols), PostgreSQL alone is fine. If you start storing tick data, a dedicated time-series solution helps. |
 | **Task Scheduler** | **APScheduler** (in-process) or **systemd timers** | For pre-market boot, post-market shutdown, scheduled reconciliation. Keep it simple. No need for Airflow or Celery for a single-user system. |
 | **Web Framework (API for Mobile)** | **FastAPI** | High-performance async Python web framework. Automatic OpenAPI docs. WebSocket support for real-time data to the mobile app. Type-safe with Pydantic. |
-| **Mobile App** | **Flutter** (cross-platform) or **React Native** | One codebase for iOS and Android. Connects to your FastAPI backend. Receives push notifications via Firebase Cloud Messaging (FCM). |
+| **Mobile App** | **React Native** (cross-platform) | One codebase for iOS and Android. Connects to your FastAPI backend. Receives push notifications via Firebase Cloud Messaging (FCM). |
 | **Push Notifications** | **Firebase Cloud Messaging (FCM)** | Industry standard. Free tier is more than sufficient. Works on iOS and Android. |
 | **Email / SMS Alerts** | **SendGrid** (email) + **Twilio** (SMS) | Reliable, cheap, well-documented. SMS is the last-resort notification when everything else fails. |
 | **Infrastructure** | **AWS** (EC2 + RDS + ElastiCache) or **GCP** (Compute Engine + Cloud SQL) | A single small VM (e.g., AWS t3.medium or c5.large) is sufficient for the core trading engine. Managed PostgreSQL (RDS) and managed Redis (ElastiCache) reduce operational burden. |
@@ -964,7 +964,7 @@ Read Alpaca's Terms of Service and Acceptable Use Policy carefully. Key things t
 **Goal:** Monitor and intervene from your phone.
 
 - Implement the FastAPI backend (authenticated endpoints for: account overview, positions, orders, kill switch).
-- Build the Flutter mobile app with: Dashboard screen, Positions screen with close button, Kill Switch screen with MFA confirmation.
+- Build the React Native mobile app with: Dashboard screen, Positions screen with close button, Kill Switch screen with MFA confirmation.
 - Integrate FCM for push notifications.
 - Deploy the API behind an ALB with TLS.
 
@@ -1255,7 +1255,7 @@ order = client.submit_order(
 # Real-time data stream
 stream = StockDataStream("API_KEY", "SECRET_KEY")
 
-@stream.on("bars")  
+@stream.on("bars")
 async def on_bar(bar):
     print(f"{bar.symbol}: {bar.close}")
 

@@ -42,8 +42,8 @@ def get_mfa_service(request: Request) -> MFAService:
 
 
 def require_access_token(
-    authorization: Annotated[str | None, Header(default=None, alias="Authorization")],
     token_service: Annotated[TokenService, Depends(get_token_service)],
+    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
 ) -> TokenClaims:
     if not authorization:
         raise HTTPException(

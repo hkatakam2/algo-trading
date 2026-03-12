@@ -17,6 +17,8 @@ router = APIRouter(tags=["ws"])
 
 @router.websocket("/ws/positions")
 async def positions_ws(websocket: WebSocket) -> None:
+    await websocket.accept()
+
     token = websocket.query_params.get("token")
     if not token:
         await websocket.close(code=4401)
@@ -40,8 +42,6 @@ async def positions_ws(websocket: WebSocket) -> None:
     if not isinstance(engine, TradingEngine):
         await websocket.close(code=1011)
         return
-
-    await websocket.accept()
 
     try:
         while True:
