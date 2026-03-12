@@ -1,0 +1,48 @@
+{
+  "title": "Trading Dashboard",
+  "schemaVersion": 38,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Daily P&L",
+      "type": "timeseries",
+      "targets": [
+        {"expr": "algo_pnl_daily"}
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Realized vs Unrealized P&L",
+      "type": "timeseries",
+      "targets": [
+        {"expr": "algo_pnl_realized"},
+        {"expr": "algo_pnl_unrealized"}
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Order Flow",
+      "type": "timeseries",
+      "targets": [
+        {"expr": "sum(rate(algo_orders_total[5m])) by (status)"}
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Total Exposure",
+      "type": "timeseries",
+      "targets": [
+        {"expr": "algo_total_exposure"}
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Active Positions",
+      "type": "stat",
+      "targets": [
+        {"expr": "algo_active_positions"}
+      ]
+    }
+  ]
+}

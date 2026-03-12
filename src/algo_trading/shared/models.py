@@ -75,6 +75,7 @@ class EventType(StrEnum):
     SYSTEM_ERROR = "SystemError"
     SYSTEM_STARTED = "SystemStarted"
     SYSTEM_STOPPED = "SystemStopped"
+    EOD_REPORT_READY = "EODReportReady"
 
 
 # ---------------------------------------------------------------------------

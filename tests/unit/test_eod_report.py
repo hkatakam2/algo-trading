@@ -164,6 +164,23 @@ class TestEODReportGenerator:
         assert report.summary.avg_loss == Decimal("-25.00")
 
     @pytest.mark.asyncio()
+    async def test_win_rate_and_extremes(self) -> None:
+        events = [
+            _make_fill_event(symbol="AAPL", side="BUY", fill_qty=10, fill_price="100.00"),
+            _make_fill_event(symbol="AAPL", side="SELL", fill_qty=10, fill_price="105.00"),
+            _make_fill_event(symbol="MSFT", side="BUY", fill_qty=10, fill_price="200.00"),
+            _make_fill_event(symbol="MSFT", side="SELL", fill_qty=10, fill_price="197.50"),
+        ]
+        store = _mock_event_store(events)
+        gen = EODReportGenerator(store, timezone="US/Eastern")
+
+        report = await gen.generate(_REPORT_DATE)
+
+        assert report.summary.win_rate == Decimal("50")
+        assert report.summary.largest_win == Decimal("50.00")
+        assert report.summary.largest_loss == Decimal("-25.00")
+
+    @pytest.mark.asyncio()
     async def test_short_trade(self) -> None:
         events = [
             _make_fill_event(side="SELL", fill_qty=10, fill_price="150.00"),
@@ -289,6 +306,19 @@ class TestRiskMetrics:
 
         # Peak at 100, drops to -50 → drawdown = 150
         assert report.risk.max_intraday_drawdown == Decimal("150")
+
+    @pytest.mark.asyncio()
+    async def test_max_exposure_calculation(self) -> None:
+        events = [
+            _make_fill_event(fill_qty=10, fill_price="100.00"),
+            _make_fill_event(fill_qty=5, fill_price="200.00"),
+        ]
+        store = _mock_event_store(events)
+        gen = EODReportGenerator(store, timezone="US/Eastern")
+
+        report = await gen.generate(_REPORT_DATE)
+
+        assert report.risk.max_exposure == Decimal("2000.00")
 
 
 # ---------------------------------------------------------------------------

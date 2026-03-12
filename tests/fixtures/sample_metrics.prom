@@ -1,0 +1,63 @@
+# HELP algo_orders_total Total orders by status
+# TYPE algo_orders_total counter
+algo_orders_total{status="submitted"} 120
+algo_orders_total{status="filled"} 95
+algo_orders_total{status="rejected"} 2
+algo_orders_total{status="cancelled"} 8
+
+# HELP algo_pnl_realized Realized P&L
+# TYPE algo_pnl_realized gauge
+algo_pnl_realized 2500.25
+
+# HELP algo_pnl_unrealized Unrealized P&L
+# TYPE algo_pnl_unrealized gauge
+algo_pnl_unrealized -120.75
+
+# HELP algo_pnl_daily Daily P&L
+# TYPE algo_pnl_daily gauge
+algo_pnl_daily 2379.50
+
+# HELP algo_active_positions Active positions count
+# TYPE algo_active_positions gauge
+algo_active_positions 4
+
+# HELP algo_total_exposure Total portfolio exposure
+# TYPE algo_total_exposure gauge
+algo_total_exposure 152340.75
+
+# HELP algo_errors_total Error count by category
+# TYPE algo_errors_total counter
+algo_errors_total{category="data"} 1
+algo_errors_total{category="broker"} 0
+algo_errors_total{category="system"} 2
+
+# HELP algo_data_gaps_total Data gaps detected
+# TYPE algo_data_gaps_total counter
+algo_data_gaps_total 3
+
+# HELP algo_latency_data_to_signal_seconds Data-to-signal latency
+# TYPE algo_latency_data_to_signal_seconds histogram
+algo_latency_data_to_signal_seconds_bucket{le="0.05"} 100
+algo_latency_data_to_signal_seconds_bucket{le="0.1"} 190
+algo_latency_data_to_signal_seconds_bucket{le="0.25"} 220
+algo_latency_data_to_signal_seconds_bucket{le="+Inf"} 230
+algo_latency_data_to_signal_seconds_sum 8.5
+algo_latency_data_to_signal_seconds_count 230
+
+# HELP algo_latency_signal_to_order_seconds Signal-to-order latency
+# TYPE algo_latency_signal_to_order_seconds histogram
+algo_latency_signal_to_order_seconds_bucket{le="0.05"} 80
+algo_latency_signal_to_order_seconds_bucket{le="0.1"} 150
+algo_latency_signal_to_order_seconds_bucket{le="0.25"} 210
+algo_latency_signal_to_order_seconds_bucket{le="+Inf"} 225
+algo_latency_signal_to_order_seconds_sum 7.2
+algo_latency_signal_to_order_seconds_count 225
+
+# HELP algo_latency_order_to_fill_seconds Order-to-fill latency
+# TYPE algo_latency_order_to_fill_seconds histogram
+algo_latency_order_to_fill_seconds_bucket{le="0.1"} 60
+algo_latency_order_to_fill_seconds_bucket{le="0.25"} 120
+algo_latency_order_to_fill_seconds_bucket{le="0.5"} 180
+algo_latency_order_to_fill_seconds_bucket{le="+Inf"} 200
+algo_latency_order_to_fill_seconds_sum 12.0
+algo_latency_order_to_fill_seconds_count 200
