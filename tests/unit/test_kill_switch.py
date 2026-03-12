@@ -61,6 +61,8 @@ def test_activate_cancels_orders_and_closes_positions():
 
     assert result.already_active is False
     assert kill_switch.safe_mode is True
+    assert kill_switch.is_active is True
+    assert kill_switch.trading_enabled is False
     assert order_manager.order_book.get(open_order.id).status == OrderStatus.CANCELLED
 
     close_orders = [

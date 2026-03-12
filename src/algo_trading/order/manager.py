@@ -288,16 +288,29 @@ class PositionTracker:
         realized = self._calc_realized(state.quantity, state.avg_entry_price, fill_price, close_qty)
         state.realized_pnl += realized
 
-        remaining = abs(delta) - close_qty
-        if remaining == 0:
+        remaining_position = abs(state.quantity) - close_qty
+        if remaining_position > 0:
+            # Partial close: keep original direction and avg entry price.
+            state.quantity = (
+                _dec(remaining_position) if state.quantity > 0 else -_dec(remaining_position)
+            )
+            state.current_price = fill_price
+            state.unrealized_pnl = self._calc_unrealized(
+                state.quantity, state.avg_entry_price, state.current_price
+            )
+            return
+
+        remaining_open = abs(delta) - close_qty
+        if remaining_open == 0:
+            # Fully closed.
             state.quantity = Decimal("0")
             state.avg_entry_price = Decimal("0")
             state.current_price = fill_price
             state.unrealized_pnl = Decimal("0")
             return
 
-        # Reversal: open new position in opposite direction
-        state.quantity = _dec(remaining) if delta > 0 else -_dec(remaining)
+        # Reversal: open new position in opposite direction.
+        state.quantity = _dec(remaining_open) if delta > 0 else -_dec(remaining_open)
         state.avg_entry_price = fill_price
         state.current_price = fill_price
         state.unrealized_pnl = Decimal("0")

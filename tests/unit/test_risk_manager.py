@@ -6,6 +6,8 @@ from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from algo_trading.config.models import OrderType, RiskConfig, SymbolsConfig, TradingConfig
 from algo_trading.order.models import AccountInfo, Order, OrderSide, Position
 from algo_trading.risk import KillSwitchService, PortfolioState, RiskCheckStatus, RiskManager
@@ -78,6 +80,10 @@ def _market_open_time() -> datetime:
     return datetime(2026, 3, 11, 10, 0, tzinfo=ZoneInfo("US/Eastern"))
 
 
+def _check(decision, name: str):
+    return next(check for check in decision.checks if check.name == name)
+
+
 def test_approve_order():
     manager = _make_manager()
     order = _make_order()
@@ -88,6 +94,18 @@ def test_approve_order():
     assert decision.approved is True
     assert decision.failed_check is None
     assert all(check.status == RiskCheckStatus.PASSED for check in decision.checks)
+
+
+@pytest.mark.parametrize("check_name", list(RiskManager._CHECKS))
+def test_each_risk_check_passes_when_conditions_met(check_name: str) -> None:
+    manager = _make_manager()
+    order = _make_order()
+    state = _make_state(now=_market_open_time())
+
+    decision = manager.evaluate(order, state)
+
+    check = _check(decision, check_name)
+    assert check.status == RiskCheckStatus.PASSED
 
 
 def test_time_check_blocks_outside_hours():
