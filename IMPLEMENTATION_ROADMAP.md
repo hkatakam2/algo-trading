@@ -192,14 +192,14 @@
 
 ### Epic 2.4 — Kill Switch
 
-- [ ] Implement kill switch function: cancel all open orders
-- [ ] Implement kill switch function: close all positions with market orders
-- [ ] Implement kill switch function: disable all new order submission
-- [ ] Implement kill switch function: send emergency alert
-- [ ] Implement kill switch trigger: automatic (daily loss circuit breaker at -5%)
-- [ ] Implement kill switch trigger: API endpoint (for mobile app / direct call)
-- [ ] Implement safe mode: after kill switch, system monitors but does not trade
-- [ ] Implement re-enable trading (explicit action required to exit safe mode)
+- [x] Implement kill switch function: cancel all open orders
+- [x] Implement kill switch function: close all positions with market orders
+- [x] Implement kill switch function: disable all new order submission
+- [x] Implement kill switch function: send emergency alert
+- [x] Implement kill switch trigger: automatic (daily loss circuit breaker at -5%)
+- [x] Implement kill switch trigger: API endpoint (for mobile app / direct call)
+- [x] Implement safe mode: after kill switch, system monitors but does not trade
+- [x] Implement re-enable trading (explicit action required to exit safe mode)
 
 ---
 

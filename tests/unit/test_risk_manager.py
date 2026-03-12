@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from algo_trading.config.models import OrderType, RiskConfig, SymbolsConfig, TradingConfig
 from algo_trading.order.models import AccountInfo, Order, OrderSide, Position
-from algo_trading.risk import PortfolioState, RiskCheckStatus, RiskManager
+from algo_trading.risk import KillSwitchService, PortfolioState, RiskCheckStatus, RiskManager
 
 
 def _make_order(
@@ -61,12 +61,16 @@ def _make_state(
 
 
 def _make_manager(
-    *, risk: RiskConfig | None = None, symbols: SymbolsConfig | None = None
+    *,
+    risk: RiskConfig | None = None,
+    symbols: SymbolsConfig | None = None,
+    kill_switch: KillSwitchService | None = None,
 ) -> RiskManager:
     return RiskManager(
         risk=risk or RiskConfig(),
         symbols=symbols or SymbolsConfig(watchlist=["AAPL"]),
         trading=TradingConfig(enabled=True),
+        kill_switch=kill_switch,
     )
 
 
@@ -263,3 +267,22 @@ def test_duplicate_order_check():
     assert decision.approved is False
     assert decision.failed_check is not None
     assert decision.failed_check.name == "duplicate_order_check"
+
+
+def test_kill_switch_triggers_on_daily_loss_pct():
+    kill_switch = KillSwitchService()
+    manager = _make_manager(kill_switch=kill_switch)
+    order = _make_order()
+    state = _make_state(
+        now=_market_open_time(),
+        daily_realized_pnl=Decimal("-6000"),
+        daily_unrealized_pnl=Decimal("0"),
+    )
+
+    decision = manager.evaluate(order, state)
+
+    assert decision.approved is False
+    assert decision.failed_check is not None
+    assert decision.failed_check.name == "kill_switch_check"
+    assert decision.failed_check.reason == "kill_switch_triggered"
+    assert kill_switch.is_active is True

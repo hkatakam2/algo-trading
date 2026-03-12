@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 from algo_trading.config.models import OrderType, RiskConfig, SymbolsConfig, TradingConfig
 from algo_trading.logging import get_logger
 from algo_trading.order.models import AccountInfo, Order, OrderSide, Position
+from algo_trading.risk.kill_switch import KillSwitch, NullKillSwitch
 
 # ---------------------------------------------------------------------------
 # Models
@@ -82,6 +83,7 @@ class RiskManager:
 
     _CHECKS: tuple[str, ...] = (
         "time_check",
+        "kill_switch_check",
         "symbol_check",
         "order_sanity_check",
         "position_limit_check",
@@ -99,10 +101,12 @@ class RiskManager:
         risk: RiskConfig,
         symbols: SymbolsConfig,
         trading: TradingConfig,
+        kill_switch: KillSwitch | None = None,
     ) -> None:
         self._risk = risk
         self._symbols = symbols
         self._trading = trading
+        self._kill_switch = kill_switch or NullKillSwitch()
         self._logger = get_logger("RISK")
 
     def evaluate(self, order: Order, state: PortfolioState) -> RiskDecision:
@@ -127,6 +131,7 @@ class RiskManager:
         results: list[RiskCheckResult] = []
         for check in (
             self._check_time,
+            self._check_kill_switch,
             self._check_symbol,
             self._check_order_sanity,
             self._check_position_limit,
@@ -227,6 +232,85 @@ class RiskManager:
                 "close": close_dt.isoformat(),
                 "is_weekday": is_weekday,
                 "within_window": within_window,
+            },
+        )
+
+    def _check_kill_switch(self, order: Order, state: PortfolioState) -> RiskCheckResult:
+        if not self._kill_switch.enabled:
+            return RiskCheckResult(
+                name="kill_switch_check",
+                status=RiskCheckStatus.PASSED,
+                reason="kill_switch_disabled",
+            )
+
+        if self._kill_switch.is_active:
+            status = self._kill_switch.status()
+            return RiskCheckResult(
+                name="kill_switch_check",
+                status=RiskCheckStatus.FAILED,
+                reason="kill_switch_active",
+                details={
+                    "triggered_by": status.triggered_by,
+                    "reason": status.reason,
+                },
+            )
+
+        total_pnl = state.daily_realized_pnl + state.daily_unrealized_pnl
+        if total_pnl >= 0:
+            return RiskCheckResult(
+                name="kill_switch_check",
+                status=RiskCheckStatus.PASSED,
+                reason="kill_switch_ok",
+                details={
+                    "total_pnl": str(total_pnl),
+                    "threshold_pct": str(self._risk.kill_switch_daily_loss_pct),
+                },
+            )
+
+        starting_equity = state.account.equity - total_pnl
+        if starting_equity <= 0:
+            return RiskCheckResult(
+                name="kill_switch_check",
+                status=RiskCheckStatus.PASSED,
+                reason="kill_switch_skipped_invalid_equity",
+                details={
+                    "total_pnl": str(total_pnl),
+                    "starting_equity": str(starting_equity),
+                },
+            )
+
+        loss_pct = (-total_pnl) / starting_equity
+        if loss_pct < self._risk.kill_switch_daily_loss_pct:
+            return RiskCheckResult(
+                name="kill_switch_check",
+                status=RiskCheckStatus.PASSED,
+                reason="kill_switch_ok",
+                details={
+                    "total_pnl": str(total_pnl),
+                    "loss_pct": str(loss_pct),
+                    "threshold_pct": str(self._risk.kill_switch_daily_loss_pct),
+                },
+            )
+
+        self._kill_switch.activate(
+            triggered_by="daily_loss",
+            reason="daily_loss_circuit_breaker",
+            details={
+                "total_pnl": str(total_pnl),
+                "loss_pct": str(loss_pct),
+                "threshold_pct": str(self._risk.kill_switch_daily_loss_pct),
+                "equity": str(state.account.equity),
+            },
+        )
+
+        return RiskCheckResult(
+            name="kill_switch_check",
+            status=RiskCheckStatus.FAILED,
+            reason="kill_switch_triggered",
+            details={
+                "total_pnl": str(total_pnl),
+                "loss_pct": str(loss_pct),
+                "threshold_pct": str(self._risk.kill_switch_daily_loss_pct),
             },
         )
 
