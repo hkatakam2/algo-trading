@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from typing import Any
@@ -11,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from algo_trading.config import Settings
 from algo_trading.config.calendar import classify_date
+from algo_trading.config.models import OrderType
 from algo_trading.event_bus.hot_path import HotPathEventBus
 from algo_trading.event_bus.in_process import InProcessEventBus
 from algo_trading.event_bus.redis_streams import RedisStreamsEventBus
@@ -22,7 +24,14 @@ from algo_trading.execution.broker import BrokerAdapter, BrokerOrderResult, Orde
 from algo_trading.logging import get_logger
 from algo_trading.market_data.handler import MARKET_DATA_STREAM, MarketDataHandler
 from algo_trading.order.manager import OrderManager
-from algo_trading.order.models import Order, OrderStatus, Position
+from algo_trading.order.models import (
+    AccountInfo,
+    Order,
+    OrderSide,
+    OrderStatus,
+    Position,
+    TimeInForce,
+)
 from algo_trading.order.reconciliation import PositionReconciler
 from algo_trading.risk import PortfolioState, RiskDecision, RiskManager
 from algo_trading.risk.kill_switch import KillSwitchService
@@ -34,6 +43,17 @@ logger = get_logger("SYSTEM")
 
 _RISK_STREAM = "risk"
 _SYSTEM_STREAM = "system"
+
+
+@dataclass(frozen=True)
+class AccountSnapshot:
+    """Account + daily P&L snapshot for API consumers."""
+
+    account: AccountInfo
+    daily_realized_pnl: Decimal
+    daily_unrealized_pnl: Decimal
+    daily_pnl: Decimal
+    as_of: datetime
 
 
 class TradingEngine:
@@ -108,6 +128,99 @@ class TradingEngine:
     @property
     def is_running(self) -> bool:
         return self._booted
+
+    # ------------------------------------------------------------------
+    # API snapshots
+    # ------------------------------------------------------------------
+
+    async def get_account_snapshot(self) -> AccountSnapshot | None:
+        """Return account balances with intraday P&L, or None if unavailable."""
+        state = await self._build_portfolio_state()
+        if state is None:
+            return None
+        now = state.now or datetime.now(tz=UTC)
+        daily_pnl = state.daily_realized_pnl + state.daily_unrealized_pnl
+        return AccountSnapshot(
+            account=state.account,
+            daily_realized_pnl=state.daily_realized_pnl,
+            daily_unrealized_pnl=state.daily_unrealized_pnl,
+            daily_pnl=daily_pnl,
+            as_of=now,
+        )
+
+    def get_positions(self, *, open_only: bool = True) -> list[Position]:
+        """Return current positions."""
+        positions = list(self._order_manager.position_tracker.all_positions().values())
+        if not open_only:
+            return positions
+        return [pos for pos in positions if pos.quantity != 0]
+
+    def get_open_orders(self) -> list[Order]:
+        """Return active (open) orders."""
+        return list(self._order_manager.order_book.open_orders())
+
+    def get_order(self, order_id: str) -> Order | None:
+        """Return an order by ID if it exists."""
+        try:
+            return self._order_manager.order_book.get(order_id)
+        except KeyError:
+            return None
+
+    async def cancel_order(
+        self,
+        order_id: str,
+        *,
+        reason: str,
+    ) -> Order:
+        """Cancel an order by ID and emit an order event."""
+        order = self._order_manager.order_book.get(order_id)
+        if order.status in {
+            OrderStatus.CANCELLED,
+            OrderStatus.REJECTED,
+            OrderStatus.EXPIRED,
+            OrderStatus.FILLED,
+        }:
+            return order
+
+        if order.broker_id:
+            await self._broker.cancel_order(order.broker_id)
+
+        self._order_manager.cancel_order(order.id)
+        await self._publish_order_event(order, OrderStatus.CANCELLED, reason=reason)
+        return order
+
+    async def close_position(
+        self,
+        symbol: str,
+        *,
+        requested_by: str,
+        reason: str,
+    ) -> Order:
+        """Close an open position via a market order."""
+        position = self._order_manager.position_tracker.get(symbol)
+        if position is None or position.quantity == 0:
+            msg = f"No open position for {symbol}"
+            raise ValueError(msg)
+
+        side = OrderSide.SELL if position.quantity > 0 else OrderSide.BUY
+        quantity = abs(position.quantity)
+        order = Order(
+            symbol=symbol,
+            side=side,
+            type=OrderType.MARKET,
+            quantity=quantity,
+            time_in_force=TimeInForce.DAY,
+            strategy_id="manual",
+            tags={
+                "action": "close_position",
+                "requested_by": requested_by,
+                "reason": reason,
+            },
+        )
+        self._order_manager.order_book.add(order)
+        self._client_order_map[order.client_order_id] = order.id
+        await self._evaluate_and_submit(order)
+        return order
 
     # ------------------------------------------------------------------
     # Lifecycle

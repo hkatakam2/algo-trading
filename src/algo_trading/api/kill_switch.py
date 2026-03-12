@@ -2,63 +2,23 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any, cast
+from typing import Annotated, cast
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 
 from algo_trading.risk.kill_switch import KillSwitchService, KillSwitchStatus
 
-router = APIRouter(tags=["kill-switch"])
+from .dependencies import get_mfa_service, require_access_token
+from .models import (
+    KillSwitchActivateRequest,
+    KillSwitchActivationResponse,
+    KillSwitchResetRequest,
+    KillSwitchResetResponse,
+    KillSwitchStatusResponse,
+)
+from .security import MFAService
 
-
-class KillSwitchStatusResponse(BaseModel):
-    active: bool
-    safe_mode: bool
-    triggered_at: datetime | None
-    triggered_by: str | None
-    reason: str | None
-    details: dict[str, Any]
-    reset_at: datetime | None
-    reset_by: str | None
-    reset_reason: str | None
-
-    @classmethod
-    def from_status(cls, status: KillSwitchStatus) -> KillSwitchStatusResponse:
-        return cls(
-            active=status.active,
-            safe_mode=status.safe_mode,
-            triggered_at=status.triggered_at,
-            triggered_by=status.triggered_by,
-            reason=status.reason,
-            details=status.details,
-            reset_at=status.reset_at,
-            reset_by=status.reset_by,
-            reset_reason=status.reset_reason,
-        )
-
-
-class KillSwitchActivateRequest(BaseModel):
-    reason: str = Field(default="manual_activation", min_length=1, max_length=200)
-    operator: str | None = Field(default=None, max_length=100)
-
-
-class KillSwitchResetRequest(BaseModel):
-    reason: str = Field(default="manual_reset", min_length=1, max_length=200)
-    operator: str = Field(default="api", min_length=1, max_length=100)
-
-
-class KillSwitchActivationResponse(BaseModel):
-    already_active: bool
-    cancelled_orders: int
-    close_orders: int
-    status: KillSwitchStatusResponse
-
-
-class KillSwitchResetResponse(BaseModel):
-    already_inactive: bool
-    status: KillSwitchStatusResponse
+router = APIRouter(tags=["kill-switch"], dependencies=[Depends(require_access_token)])
 
 
 def _get_kill_switch(request: Request) -> KillSwitchService:
@@ -68,19 +28,37 @@ def _get_kill_switch(request: Request) -> KillSwitchService:
     return service
 
 
+def _status_response(status: KillSwitchStatus) -> KillSwitchStatusResponse:
+    return KillSwitchStatusResponse(
+        active=status.active,
+        safe_mode=status.safe_mode,
+        triggered_at=status.triggered_at,
+        triggered_by=status.triggered_by,
+        reason=status.reason,
+        details=status.details,
+        reset_at=status.reset_at,
+        reset_by=status.reset_by,
+        reset_reason=status.reset_reason,
+    )
+
+
 @router.get("/kill-switch", response_model=KillSwitchStatusResponse)
 def get_kill_switch_status(request: Request) -> KillSwitchStatusResponse:
     service = _get_kill_switch(request)
-    return KillSwitchStatusResponse.from_status(service.status())
+    return _status_response(service.status())
 
 
-@router.post("/kill-switch/activate", response_model=KillSwitchActivationResponse)
+@router.post("/kill-switch", response_model=KillSwitchActivationResponse)
 def activate_kill_switch(
     request: Request,
     payload: KillSwitchActivateRequest,
+    mfa_service: Annotated[MFAService, Depends(get_mfa_service)],
 ) -> KillSwitchActivationResponse:
+    if not mfa_service.verify(payload.mfa_code, consume=True):
+        raise HTTPException(status_code=403, detail="mfa_required")
+
     service = _get_kill_switch(request)
-    details: dict[str, Any] = {}
+    details: dict[str, object] = {}
     if payload.operator:
         details["operator"] = payload.operator
     result = service.activate(
@@ -92,15 +70,28 @@ def activate_kill_switch(
         already_active=result.already_active,
         cancelled_orders=len(result.cancelled_order_ids),
         close_orders=len(result.close_order_ids),
-        status=KillSwitchStatusResponse.from_status(result.status),
+        status=_status_response(result.status),
     )
+
+
+@router.post("/kill-switch/activate", response_model=KillSwitchActivationResponse)
+def activate_kill_switch_alias(
+    request: Request,
+    payload: KillSwitchActivateRequest,
+    mfa_service: Annotated[MFAService, Depends(get_mfa_service)],
+) -> KillSwitchActivationResponse:
+    return activate_kill_switch(request, payload, mfa_service)
 
 
 @router.post("/kill-switch/reset", response_model=KillSwitchResetResponse)
 def reset_kill_switch(
     request: Request,
     payload: KillSwitchResetRequest,
+    mfa_service: Annotated[MFAService, Depends(get_mfa_service)],
 ) -> KillSwitchResetResponse:
+    if not mfa_service.verify(payload.mfa_code, consume=True):
+        raise HTTPException(status_code=403, detail="mfa_required")
+
     service = _get_kill_switch(request)
     result = service.reset(
         reset_by=payload.operator,
@@ -108,7 +99,7 @@ def reset_kill_switch(
     )
     return KillSwitchResetResponse(
         already_inactive=result.already_inactive,
-        status=KillSwitchStatusResponse.from_status(result.status),
+        status=_status_response(result.status),
     )
 
 

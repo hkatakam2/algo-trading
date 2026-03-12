@@ -20,6 +20,8 @@ dependencies = [
     # API
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
+    "pyjwt>=2.10.0",
+    "pyotp>=2.9.0",
     # Data validation
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
@@ -116,6 +118,8 @@ module = [
     "alpaca.*",
     "apscheduler.*",
     "structlog.*",
+    "jwt",
+    "pyotp",
 ]
 ignore_missing_imports = true
 

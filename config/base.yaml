@@ -166,6 +166,20 @@ reconciliation:
 api:
   host: "0.0.0.0"
   port: 8000
+  # JWT auth (env variables hold the actual secrets/credentials)
+  jwt_secret_env: "ALGO_API_JWT_SECRET"
+  jwt_issuer: "algo-trading"
+  access_token_minutes: 15
+  refresh_token_minutes: 10080  # 7 days
+  admin_username_env: "ALGO_API_ADMIN_USERNAME"
+  admin_password_env: "ALGO_API_ADMIN_PASSWORD"
+  # MFA (TOTP) for kill switch actions
+  mfa_totp_secret_env: "ALGO_API_MFA_TOTP_SECRET"
+  mfa_totp_issuer: "AlgoTrading"
+  mfa_totp_valid_window: 1
+  # API rate limiting
+  rate_limit_per_minute: 120
+  rate_limit_burst: 30
 
 # --- Notifications ---
 notifications:

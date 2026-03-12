@@ -258,6 +258,48 @@ class APIConfig(BaseModel):
 
     host: str = "0.0.0.0"  # noqa: S104
     port: int = Field(default=8000, ge=1, le=65535)
+    jwt_secret_env: str = "ALGO_API_JWT_SECRET"  # noqa: S105
+    jwt_issuer: str = "algo-trading"
+    access_token_minutes: int = Field(default=15, ge=1, le=1440)
+    refresh_token_minutes: int = Field(default=10080, ge=5, le=43200)  # up to 30 days
+    admin_username_env: str = "ALGO_API_ADMIN_USERNAME"
+    admin_password_env: str = "ALGO_API_ADMIN_PASSWORD"  # noqa: S105
+    mfa_totp_secret_env: str = "ALGO_API_MFA_TOTP_SECRET"  # noqa: S105
+    mfa_totp_issuer: str = "AlgoTrading"
+    mfa_totp_valid_window: int = Field(default=1, ge=0, le=5)
+    rate_limit_per_minute: int = Field(default=120, ge=1, le=10000)
+    rate_limit_burst: int = Field(default=30, ge=0, le=10000)
+
+    def get_jwt_secret(self) -> str:
+        """Resolve the JWT secret from environment variables."""
+        import os
+
+        secret = os.environ.get(self.jwt_secret_env, "")
+        if not secret:
+            msg = f"JWT secret not set (env: {self.jwt_secret_env})"
+            raise RuntimeError(msg)
+        return secret
+
+    def get_admin_credentials(self) -> tuple[str, str]:
+        """Resolve admin credentials from environment variables."""
+        import os
+
+        username = os.environ.get(self.admin_username_env, "")
+        password = os.environ.get(self.admin_password_env, "")
+        if not username or not password:
+            msg = (
+                "Admin credentials not set "
+                f"(env: {self.admin_username_env}, {self.admin_password_env})"
+            )
+            raise RuntimeError(msg)
+        return username, password
+
+    def get_totp_secret(self) -> str | None:
+        """Resolve the TOTP secret from environment variables (if configured)."""
+        import os
+
+        secret = os.environ.get(self.mfa_totp_secret_env, "")
+        return secret or None
 
 
 class FCMConfig(BaseModel):
