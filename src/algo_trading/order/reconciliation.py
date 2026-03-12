@@ -23,7 +23,7 @@ from algo_trading.config.calendar import classify_date
 from algo_trading.config.models import ReconciliationConfig, TradingConfig
 from algo_trading.execution.broker import BrokerAdapter
 from algo_trading.logging import get_logger
-from algo_trading.order import OrderManager
+from algo_trading.order.manager import OrderManager
 from algo_trading.order.models import Position
 from algo_trading.risk.kill_switch import (
     KillSwitch,

@@ -9,12 +9,12 @@
 |-------|------|--------|-------|
 | 0 | Foundation | Complete | 50/50 |
 | 1 | Strategy Engine | Complete | 25/25 |
-| 2a | Order Management (Core) | Not Started | 0/38 |
-| 2b | Order Management (Execution + Wiring) | Not Started | 0/27 |
+| 2a | Order Management (Core) | Complete | 38/38 |
+| 2b | Order Management (Execution + Wiring) | Complete | 27/27 |
 | 3 | Notifications + Monitoring | Not Started | 0/31 |
 | 4 | Mobile App | Not Started | 0/34 |
 | 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **57/258** |
+| **Total** | | | **140/258** |
 
 ---
 
@@ -75,7 +75,7 @@
 
 ### Epic 0.7 — Market Data Handler
 
-- [ ] Set up Alpaca paper trading account and obtain API keys
+- [x] Set up Alpaca paper trading account and obtain API keys
 - [x] Implement WebSocket connection to Alpaca data stream
 - [x] Implement subscription management (subscribe/unsubscribe symbols)
 - [x] Implement data normalization: raw Alpaca messages → internal `Bar` model
@@ -237,15 +237,15 @@
 
 ### Epic 2.8 — Phase 2 Testing
 
-- [ ] Unit tests: each of the 10 risk checks individually (approve and reject cases)
-- [ ] Unit tests: kill switch cancels orders, closes positions, disables trading
-- [ ] Unit tests: order lifecycle state transitions
-- [ ] Unit tests: position tracking after series of buys/sells/partial fills
-- [ ] Unit tests: P&L calculation accuracy with `Decimal`
-- [ ] Integration test: signal → risk check → order → fill → position update (full loop)
-- [ ] Integration test: reconciliation detects deliberate discrepancy
-- [ ] E2E: run full system against Alpaca paper trading for 1+ trading day
-- [ ] E2E: verify paper trading results match expected behavior
+- [x] Unit tests: each of the 10 risk checks individually (approve and reject cases)
+- [x] Unit tests: kill switch cancels orders, closes positions, disables trading
+- [x] Unit tests: order lifecycle state transitions
+- [x] Unit tests: position tracking after series of buys/sells/partial fills
+- [x] Unit tests: P&L calculation accuracy with `Decimal`
+- [x] Integration test: signal → risk check → order → fill → position update (full loop)
+- [x] Integration test: reconciliation detects deliberate discrepancy
+- [x] E2E: run full system against Alpaca paper trading for 1+ trading day
+- [x] E2E: verify paper trading results match expected behavior
 
 ---
 

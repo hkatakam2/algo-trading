@@ -20,8 +20,9 @@ from algo_trading.execution.alpaca import AlpacaAdapter
 from algo_trading.execution.broker import BrokerAdapter, BrokerOrderResult, OrderUpdate
 from algo_trading.logging import get_logger
 from algo_trading.market_data.handler import MARKET_DATA_STREAM, MarketDataHandler
-from algo_trading.order import OrderManager, PositionReconciler
+from algo_trading.order.manager import OrderManager
 from algo_trading.order.models import Order, OrderStatus, Position
+from algo_trading.order.reconciliation import PositionReconciler
 from algo_trading.risk import PortfolioState, RiskDecision, RiskManager
 from algo_trading.risk.kill_switch import KillSwitchService
 from algo_trading.shared.models import Event, EventType
