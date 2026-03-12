@@ -210,14 +210,14 @@
 
 ### Epic 2.5 — Execution Gateway
 
-- [ ] Define `BrokerAdapter` abstract interface (connect, disconnect, get_account, get_positions, submit_order, cancel_order, get_order_status, subscribe_order_updates)
-- [ ] Implement `AlpacaAdapter` using alpaca-py SDK
-- [ ] Implement order submission (translate internal Order → Alpaca API call)
-- [ ] Implement order cancellation
-- [ ] Implement order status polling (fallback for missed WebSocket updates)
-- [ ] Implement order update WebSocket subscription (real-time fill/cancel/reject events)
-- [ ] Implement rate limiter (track and respect Alpaca's 200 requests/minute limit)
-- [ ] Implement circuit breaker: after 3 consecutive broker API errors, stop sending orders and alert
+- [x] Define `BrokerAdapter` abstract interface (connect, disconnect, get_account, get_positions, submit_order, cancel_order, get_order_status, subscribe_order_updates)
+- [x] Implement `AlpacaAdapter` using alpaca-py SDK
+- [x] Implement order submission (translate internal Order → Alpaca API call)
+- [x] Implement order cancellation
+- [x] Implement order status polling (fallback for missed WebSocket updates)
+- [x] Implement order update WebSocket subscription (real-time fill/cancel/reject events)
+- [x] Implement rate limiter (track and respect Alpaca's 200 requests/minute limit)
+- [x] Implement circuit breaker: after 3 consecutive broker API errors, stop sending orders and alert
 
 ### Epic 2.6 — Position Reconciliation
 
