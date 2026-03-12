@@ -256,14 +256,14 @@
 
 ### Epic 3.1 — Notification Service
 
-- [ ] Define notification routing rules (event type + priority → channels)
-- [ ] Implement push notification sender (Firebase Cloud Messaging / FCM)
-- [ ] Implement email sender (SendGrid API)
-- [ ] Implement SMS sender (Twilio API)
-- [ ] Implement notification router: subscribe to event bus → apply rules → dispatch to channels
-- [ ] Implement notification rate limiting (batch fills if > N per minute; never batch critical alerts)
-- [ ] Implement notification priority levels: LOW, NORMAL, HIGH, CRITICAL
-- [ ] Configure notification rules per blueprint §10.3 (fill → push; daily loss approaching → push+SMS; kill switch → push+SMS+email; EOD → email)
+- [x] Define notification routing rules (event type + priority → channels)
+- [x] Implement push notification sender (Firebase Cloud Messaging / FCM)
+- [x] Implement email sender (SendGrid API)
+- [x] Implement SMS sender (Twilio API)
+- [x] Implement notification router: subscribe to event bus → apply rules → dispatch to channels
+- [x] Implement notification rate limiting (batch fills if > N per minute; never batch critical alerts)
+- [x] Implement notification priority levels: LOW, NORMAL, HIGH, CRITICAL
+- [x] Configure notification rules per blueprint §10.3 (fill → push; daily loss approaching → push+SMS; kill switch → push+SMS+email; EOD → email)
 
 ### Epic 3.2 — Prometheus Metrics
 
