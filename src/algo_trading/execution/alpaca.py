@@ -482,7 +482,10 @@ def _build_order_update(trade_update: TradeUpdate) -> OrderUpdate:
     event_status = _map_trade_event(trade_update.event)
     status = event_status or _map_order_status(alpaca_order.status)
 
-    filled_qty = _dec(trade_update.qty, default=_dec(getattr(alpaca_order, "filled_qty", 0)))
+    filled_qty = _dec(
+        getattr(alpaca_order, "filled_qty", None),
+        default=_dec(trade_update.qty, default=Decimal("0")),
+    )
     avg_price = _dec_or_none(getattr(alpaca_order, "filled_avg_price", None))
     if avg_price is None:
         avg_price = _dec_or_none(trade_update.price)

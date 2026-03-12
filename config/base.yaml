@@ -147,6 +147,21 @@ trading:
   # Warmup period: number of historical bars to load on start
   warmup_bars: 50
 
+# --- Position Reconciliation ---
+reconciliation:
+  # Enable/disable reconciliation checks
+  enabled: true
+  # Periodic reconciliation interval (minutes) during market hours
+  periodic_minutes: 60
+  # Run end-of-day reconciliation this many minutes after close
+  eod_grace_minutes: 10
+  # Always alert when a discrepancy is found
+  alert_on_discrepancy: true
+  # Optionally activate kill switch on discrepancy
+  trigger_kill_switch_on_discrepancy: false
+  # Reason string used when triggering the kill switch
+  kill_switch_reason: "position_reconciliation_discrepancy"
+
 # --- API Server ---
 api:
   host: "0.0.0.0"

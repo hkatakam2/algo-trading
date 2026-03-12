@@ -225,6 +225,21 @@ class PositionTracker:
             for sym, state in self._positions.items()
         }
 
+    def sync_positions(self, positions: list[Position]) -> None:
+        """Replace internal position state with broker positions."""
+        self._positions.clear()
+        for position in positions:
+            sym = position.symbol.upper().strip()
+            self._positions[sym] = _PositionState(
+                symbol=sym,
+                quantity=position.quantity,
+                avg_entry_price=position.avg_entry_price,
+                current_price=position.current_price,
+                unrealized_pnl=position.unrealized_pnl,
+                realized_pnl=position.realized_pnl,
+                strategy_id=position.strategy_id,
+            )
+
     def mark_price(self, symbol: str, price: Decimal) -> None:
         sym = symbol.upper().strip()
         state = self._positions.get(sym)

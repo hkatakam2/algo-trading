@@ -242,6 +242,17 @@ class TradingConfig(BaseModel):
     warmup_bars: int = Field(default=50, ge=0)
 
 
+class ReconciliationConfig(BaseModel):
+    """Position reconciliation policy and scheduling."""
+
+    enabled: bool = True
+    periodic_minutes: int = Field(default=60, ge=5, le=720)
+    eod_grace_minutes: int = Field(default=10, ge=0, le=120)
+    alert_on_discrepancy: bool = True
+    trigger_kill_switch_on_discrepancy: bool = False
+    kill_switch_reason: str = "position_reconciliation_discrepancy"
+
+
 class APIConfig(BaseModel):
     """API server settings."""
 
@@ -306,6 +317,7 @@ class Settings(BaseModel):
     redis: RedisConfig = Field(default_factory=RedisConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
     trading: TradingConfig = Field(default_factory=TradingConfig)
+    reconciliation: ReconciliationConfig = Field(default_factory=ReconciliationConfig)
     api: APIConfig = Field(default_factory=APIConfig)
     notifications: NotificationsConfig = Field(default_factory=NotificationsConfig)
 

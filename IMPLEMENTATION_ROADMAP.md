@@ -221,19 +221,19 @@
 
 ### Epic 2.6 — Position Reconciliation
 
-- [ ] Implement startup reconciliation: query broker for positions → compare with internal state → alert on discrepancy
-- [ ] Implement periodic reconciliation (every hour during market hours)
-- [ ] Implement end-of-day reconciliation (final check after market close)
-- [ ] Define discrepancy handling policy (alert, and optionally trigger kill switch)
+- [x] Implement startup reconciliation: query broker for positions → compare with internal state → alert on discrepancy
+- [x] Implement periodic reconciliation (every hour during market hours)
+- [x] Implement end-of-day reconciliation (final check after market close)
+- [x] Define discrepancy handling policy (alert, and optionally trigger kill switch)
 
 ### Epic 2.7 — System Wiring (Hot Path)
 
-- [ ] Wire the synchronous hot path: Market Data → Strategy Engine → Signal → Risk Manager → Order Manager → Execution Gateway
-- [ ] Wire fill events back: Execution Gateway → Order Manager → Strategy Engine (on_fill)
-- [ ] Wire asynchronous path: all events → Event Store (persist)
-- [ ] Implement boot sequence: authenticate → reconcile → subscribe data → start strategies
-- [ ] Set up task scheduler (APScheduler) for pre-market boot, post-market shutdown, and periodic reconciliation
-- [ ] Implement hot-path fallback if Redis is unavailable (direct in-process event routing)
+- [x] Wire the synchronous hot path: Market Data → Strategy Engine → Signal → Risk Manager → Order Manager → Execution Gateway
+- [x] Wire fill events back: Execution Gateway → Order Manager → Strategy Engine (on_fill)
+- [x] Wire asynchronous path: all events → Event Store (persist)
+- [x] Implement boot sequence: authenticate → reconcile → subscribe data → start strategies
+- [x] Set up task scheduler (APScheduler) for pre-market boot, post-market shutdown, and periodic reconciliation
+- [x] Implement hot-path fallback if Redis is unavailable (direct in-process event routing)
 
 ### Epic 2.8 — Phase 2 Testing
 

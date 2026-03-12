@@ -87,7 +87,10 @@ class RedisStreamsEventBus(EventBus):
         if self._running:
             return
 
-        await self._connect()
+        try:
+            await self._connect()
+        except (RedisConnectionError, RedisTimeoutError, OSError):
+            logger.warning("event_bus_start_degraded", backend="redis_streams")
         self._running = True
 
         # Start consumer tasks for existing subscriptions
@@ -194,7 +197,14 @@ class RedisStreamsEventBus(EventBus):
 
         # Create consumer group if needed
         if group:
-            await self._ensure_consumer_group(stream, group)
+            try:
+                await self._ensure_consumer_group(stream, group)
+            except (RedisConnectionError, RedisTimeoutError, OSError):
+                logger.warning(
+                    "event_bus_consumer_group_degraded",
+                    stream=stream,
+                    group=group,
+                )
 
         # If already running, start a consumer task immediately
         if self._running:

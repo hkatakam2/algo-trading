@@ -1,0 +1,785 @@
+"""System wiring for the trading engine hot path."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Mapping
+from datetime import UTC, date, datetime, time
+from decimal import Decimal
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from algo_trading.config import Settings
+from algo_trading.config.calendar import classify_date
+from algo_trading.event_bus.hot_path import HotPathEventBus
+from algo_trading.event_bus.in_process import InProcessEventBus
+from algo_trading.event_bus.redis_streams import RedisStreamsEventBus
+from algo_trading.event_store.postgres import PostgresEventStore
+from algo_trading.event_store.writer import EventWriter
+from algo_trading.execution.alpaca import AlpacaAdapter
+from algo_trading.execution.broker import BrokerAdapter, BrokerOrderResult, OrderUpdate
+from algo_trading.logging import get_logger
+from algo_trading.market_data.handler import MARKET_DATA_STREAM, MarketDataHandler
+from algo_trading.order import OrderManager, PositionReconciler
+from algo_trading.order.models import Order, OrderStatus, Position
+from algo_trading.risk import PortfolioState, RiskDecision, RiskManager
+from algo_trading.risk.kill_switch import KillSwitchService
+from algo_trading.shared.models import Event, EventType
+from algo_trading.strategy.engine import ORDERS_STREAM, SIGNALS_STREAM, StrategyEngine
+from algo_trading.strategy.models import PositionInfo, Signal, SignalType, SignalUrgency
+
+logger = get_logger("SYSTEM")
+
+_RISK_STREAM = "risk"
+_SYSTEM_STREAM = "system"
+
+
+class TradingEngine:
+    """Wires the synchronous trading hot path and async persistence."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+        self._tz = ZoneInfo(settings.trading.timezone)
+
+        self._local_bus = InProcessEventBus()
+        self._durable_bus = RedisStreamsEventBus(settings.redis)
+        self._event_bus = HotPathEventBus(self._local_bus, self._durable_bus)
+
+        self._event_store = PostgresEventStore(settings.database)
+        self._event_writer = EventWriter(self._durable_bus, self._event_store)
+
+        self._order_manager = OrderManager(settings.position_sizing)
+        self._kill_switch = KillSwitchService(
+            order_manager=self._order_manager,
+            on_cancel_order=self._schedule_cancel,
+            on_submit_order=self._schedule_submit,
+        )
+        self._risk_manager = RiskManager(
+            risk=settings.risk,
+            symbols=settings.symbols,
+            trading=settings.trading,
+            kill_switch=self._kill_switch,
+        )
+
+        self._broker = self._build_broker(settings)
+        self._strategy_engine = StrategyEngine(
+            self._event_bus,
+            settings.strategy.plugins,
+            max_concurrent_strategies=settings.strategy.max_concurrent_strategies,
+            warmup_bars=settings.trading.warmup_bars,
+        )
+        self._market_data = MarketDataHandler(settings, self._event_bus)
+        self._reconciler = PositionReconciler(
+            self._broker,
+            self._order_manager,
+            settings.trading,
+            config=settings.reconciliation,
+            kill_switch=self._kill_switch,
+        )
+
+        self._market_prices: dict[str, Decimal] = {}
+        self._halted_symbols: set[str] = set()
+        self._trades_today = 0
+        self._trade_day: date | None = None
+        self._realized_pnl_offset = Decimal("0")
+
+        self._broker_order_map: dict[str, str] = {}
+        self._client_order_map: dict[str, str] = {}
+        self._cancelled_broker_orders: set[str] = set()
+
+        self._started = False
+        self._booted = False
+        self._background_tasks: set[asyncio.Task[None]] = set()
+
+    # ------------------------------------------------------------------
+    # Properties
+    # ------------------------------------------------------------------
+
+    @property
+    def kill_switch(self) -> KillSwitchService:
+        return self._kill_switch
+
+    @property
+    def is_running(self) -> bool:
+        return self._booted
+
+    # ------------------------------------------------------------------
+    # Lifecycle
+    # ------------------------------------------------------------------
+
+    async def start(self) -> None:
+        """Start shared infrastructure (event bus, event store, event writer)."""
+        if self._started:
+            return
+
+        await self._event_bus.start()
+        try:
+            await self._event_store.start()
+        except Exception:
+            logger.warning("event_store_start_degraded", exc_info=True)
+
+        try:
+            await self._event_writer.start()
+        except Exception:
+            logger.warning("event_writer_start_degraded", exc_info=True)
+
+        await self._event_bus.subscribe(
+            SIGNALS_STREAM,
+            self._handle_signal_event,
+            group=self._settings.redis.consumer_group,
+        )
+        await self._event_bus.subscribe(
+            MARKET_DATA_STREAM,
+            self._handle_market_data_event,
+            group=self._settings.redis.consumer_group,
+        )
+
+        self._started = True
+        logger.info("trading_engine_started")
+
+    async def stop(self) -> None:
+        """Stop shared infrastructure."""
+        if not self._started:
+            return
+        await self.shutdown(reason="stop")
+        await self._event_writer.stop()
+        await self._event_store.stop()
+        await self._event_bus.stop()
+        self._started = False
+        logger.info("trading_engine_stopped")
+
+    async def boot(self) -> None:
+        """Boot sequence: authenticate → reconcile → subscribe data → start strategies."""
+        if self._booted:
+            return
+        if not self._settings.trading.enabled:
+            logger.warning("trading_disabled")
+            return
+
+        connected = await self._broker.connect()
+        if not connected:
+            logger.error("broker_connect_failed")
+            return
+
+        await self._broker.subscribe_order_updates(self._handle_order_update)
+
+        broker_positions = await self._broker.get_positions()
+        self._seed_positions(broker_positions)
+        await self._reconciler.reconcile_startup()
+
+        await self._market_data.start()
+
+        positions_info = self._positions_for_strategies()
+        await self._strategy_engine.start(positions=positions_info)
+
+        await self._publish_system_event(EventType.SYSTEM_STARTED, details={"reason": "boot"})
+
+        self._booted = True
+        logger.info("trading_engine_booted")
+
+    async def shutdown(self, *, reason: str) -> None:
+        """Gracefully stop the trading loop."""
+        if not self._booted:
+            return
+
+        try:
+            await self._reconciler.reconcile(reason="shutdown")
+        except Exception:
+            logger.warning("shutdown_reconcile_failed", exc_info=True)
+
+        await self._strategy_engine.stop()
+        await self._market_data.stop()
+        await self._broker.disconnect()
+
+        await self._publish_system_event(
+            EventType.SYSTEM_STOPPED,
+            details={"reason": reason},
+        )
+
+        self._booted = False
+        logger.info("trading_engine_shutdown", reason=reason)
+
+    async def reconcile(self, *, reason: str, require_market_open: bool = False) -> None:
+        if not self._booted:
+            return
+        if require_market_open and not self._is_market_open(datetime.now(tz=UTC)):
+            return
+        await self._reconciler.reconcile(reason=reason)
+
+    def should_boot_now(self) -> bool:
+        now = datetime.now(tz=UTC)
+        if not self._settings.trading.enabled:
+            return False
+        if not self._is_trading_day(now):
+            return False
+        return self._is_within_boot_window(now)
+
+    # ------------------------------------------------------------------
+    # Event handlers
+    # ------------------------------------------------------------------
+
+    async def _handle_market_data_event(self, event: Event) -> None:
+        payload = event.payload
+        symbol = event.symbol or str(payload.get("symbol", "")).upper()
+        if not symbol:
+            return
+
+        if event.event_type == EventType.BAR_ARRIVED:
+            price = self._dec(payload.get("close"))
+            self._update_market_price(symbol, price)
+            return
+
+        if event.event_type == EventType.QUOTE_UPDATED:
+            bid = self._dec(payload.get("bid"))
+            ask = self._dec(payload.get("ask"))
+            if bid > 0 and ask > 0:
+                price = (bid + ask) / Decimal("2")
+            else:
+                price = bid if bid > 0 else ask
+            self._update_market_price(symbol, price)
+            return
+
+        if event.event_type == EventType.TRADE_ARRIVED:
+            price = self._dec(payload.get("price"))
+            self._update_market_price(symbol, price)
+            return
+
+        if event.event_type == EventType.TRADING_HALT:
+            self._halted_symbols.add(symbol)
+            return
+
+        if event.event_type == EventType.TRADING_RESUME:
+            self._halted_symbols.discard(symbol)
+
+    async def _handle_signal_event(self, event: Event) -> None:
+        signal = self._parse_signal_event(event)
+        if signal is None:
+            return
+        await self._process_signal(signal)
+
+    async def _handle_order_update(self, update: OrderUpdate) -> None:
+        order = self._resolve_order(update)
+        if order is None:
+            logger.warning(
+                "order_update_unmatched",
+                broker_order_id=update.broker_order_id,
+                client_order_id=update.client_order_id,
+                status=update.status.value,
+            )
+            return
+
+        if order.broker_id is None and update.broker_order_id:
+            order.broker_id = update.broker_order_id
+            self._broker_order_map[update.broker_order_id] = order.id
+
+        if update.status == OrderStatus.NEW and order.status == OrderStatus.PENDING_NEW:
+            self._order_manager.acknowledge_order(order.id)
+
+        if update.status in (OrderStatus.CANCELLED, OrderStatus.REJECTED, OrderStatus.EXPIRED):
+            self._cancelled_broker_orders.add(update.broker_order_id)
+            self._apply_terminal_status(order, update.status)
+            await self._publish_order_event(order, update.status)
+            return
+
+        if update.status in (OrderStatus.PARTIALLY_FILLED, OrderStatus.FILLED):
+            if order.status == OrderStatus.PENDING_NEW:
+                self._order_manager.acknowledge_order(order.id)
+            fill_qty = update.filled_qty - order.filled_qty
+            if fill_qty <= 0:
+                return
+            fill_price = update.avg_fill_price or order.intended_price or Decimal("0")
+            if fill_price <= 0:
+                logger.warning(
+                    "fill_price_missing",
+                    order_id=order.id,
+                    broker_order_id=update.broker_order_id,
+                )
+                return
+            order = self._order_manager.apply_fill(order.id, fill_qty, fill_price)
+            self._note_trade_fill()
+            await self._publish_fill_event(order, fill_qty, fill_price)
+            await self._submit_bracket_children(order)
+            await self._cancel_oco_orders()
+            return
+
+    # ------------------------------------------------------------------
+    # Signal processing
+    # ------------------------------------------------------------------
+
+    async def _process_signal(self, signal: Signal) -> None:
+        market_price = self._market_prices.get(signal.symbol)
+
+        try:
+            account = await self._broker.get_account()
+        except Exception:
+            logger.exception("account_fetch_failed", signal_id=signal.id)
+            return
+
+        try:
+            orders = self._order_manager.create_orders_from_signal(
+                signal,
+                account,
+                market_price,
+            )
+        except Exception:
+            logger.exception("signal_to_order_failed", signal_id=signal.id)
+            return
+
+        for order in orders:
+            self._client_order_map[order.client_order_id] = order.id
+
+        for order in orders:
+            if order.parent_order_id:
+                logger.info(
+                    "bracket_child_deferred",
+                    order_id=order.id,
+                    parent_order_id=order.parent_order_id,
+                )
+                continue
+            await self._evaluate_and_submit(order)
+
+    async def _evaluate_and_submit(self, order: Order) -> None:
+        state = await self._build_portfolio_state()
+        if state is None:
+            self._order_manager.reject_order(order.id)
+            await self._publish_order_event(
+                order,
+                OrderStatus.REJECTED,
+                reason="account_unavailable",
+            )
+            return
+
+        decision = self._risk_manager.evaluate(order, state)
+        await self._publish_risk_event(order, decision)
+
+        if not decision.approved:
+            self._order_manager.reject_order(order.id)
+            await self._publish_order_event(order, OrderStatus.REJECTED, reason=decision.reason)
+            return
+
+        try:
+            result = await self._broker.submit_order(order)
+        except Exception as exc:
+            logger.exception("order_submit_failed", order_id=order.id, error=str(exc))
+            self._order_manager.reject_order(order.id)
+            await self._publish_order_event(order, OrderStatus.REJECTED, reason=str(exc))
+            return
+
+        self._apply_submission_result(order, result)
+        if result.status in (OrderStatus.CANCELLED, OrderStatus.REJECTED, OrderStatus.EXPIRED):
+            await self._publish_order_event(order, result.status, reason="broker_response")
+            return
+
+        if result.status in (OrderStatus.NEW, OrderStatus.PARTIALLY_FILLED, OrderStatus.FILLED):
+            if order.status == OrderStatus.PENDING_NEW:
+                self._order_manager.acknowledge_order(order.id)
+        await self._publish_order_event(order, OrderStatus.NEW)
+
+        if result.status in (OrderStatus.PARTIALLY_FILLED, OrderStatus.FILLED):
+            fill_qty = result.filled_qty - order.filled_qty
+            if fill_qty > 0 and result.avg_fill_price:
+                order = self._order_manager.apply_fill(order.id, fill_qty, result.avg_fill_price)
+                self._note_trade_fill()
+                await self._publish_fill_event(order, fill_qty, result.avg_fill_price)
+                await self._submit_bracket_children(order)
+
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+
+    def _build_broker(self, settings: Settings) -> BrokerAdapter:
+        if settings.broker.primary != "alpaca":
+            logger.warning("broker_not_supported", broker=settings.broker.primary)
+        return AlpacaAdapter(settings)
+
+    def _seed_positions(self, positions: list[Position]) -> None:
+        self._order_manager.position_tracker.sync_positions(positions)
+
+    def _positions_for_strategies(self) -> dict[str, PositionInfo]:
+        positions = self._order_manager.position_tracker.all_positions()
+        result: dict[str, PositionInfo] = {}
+        for symbol, pos in positions.items():
+            result[symbol] = PositionInfo(
+                symbol=symbol,
+                quantity=int(pos.quantity),
+                avg_entry_price=pos.avg_entry_price,
+                current_price=pos.current_price,
+                unrealized_pnl=pos.unrealized_pnl,
+            )
+        return result
+
+    async def _build_portfolio_state(self) -> PortfolioState | None:
+        try:
+            account = await self._broker.get_account()
+        except Exception:
+            logger.exception("account_fetch_failed")
+            return None
+
+        now = datetime.now(tz=UTC)
+        self._roll_trade_day(now)
+
+        positions = self._order_manager.position_tracker.all_positions()
+        total_realized = sum((pos.realized_pnl for pos in positions.values()), Decimal("0"))
+        daily_realized = total_realized - self._realized_pnl_offset
+        daily_unrealized = sum((pos.unrealized_pnl for pos in positions.values()), Decimal("0"))
+
+        return PortfolioState(
+            account=account,
+            positions=positions,
+            open_orders=self._order_manager.order_book.open_orders(),
+            recent_orders=self._order_manager.order_book.all_orders(),
+            daily_realized_pnl=daily_realized,
+            daily_unrealized_pnl=daily_unrealized,
+            trades_today=self._trades_today,
+            halted_symbols=set(self._halted_symbols),
+            market_prices=dict(self._market_prices),
+            now=now,
+        )
+
+    def _roll_trade_day(self, now: datetime) -> None:
+        local_day = now.astimezone(self._tz).date()
+        if self._trade_day == local_day:
+            return
+        self._trade_day = local_day
+        positions = self._order_manager.position_tracker.all_positions()
+        total_realized = sum((pos.realized_pnl for pos in positions.values()), Decimal("0"))
+        self._realized_pnl_offset = total_realized
+        self._trades_today = 0
+
+    def _note_trade_fill(self) -> None:
+        self._trades_today += 1
+
+    def _update_market_price(self, symbol: str, price: Decimal) -> None:
+        if price <= 0:
+            return
+        self._market_prices[symbol] = price
+        self._order_manager.mark_price(symbol, price)
+
+    def _resolve_order(self, update: OrderUpdate) -> Order | None:
+        order_id = None
+        if update.client_order_id:
+            order_id = self._client_order_map.get(update.client_order_id)
+        if order_id is None and update.broker_order_id:
+            order_id = self._broker_order_map.get(update.broker_order_id)
+        if order_id is None:
+            return None
+        try:
+            return self._order_manager.order_book.get(order_id)
+        except KeyError:
+            logger.warning("order_id_not_found", order_id=order_id)
+            return None
+
+    def _apply_terminal_status(self, order: Order, status: OrderStatus) -> None:
+        try:
+            if status == OrderStatus.CANCELLED:
+                self._order_manager.cancel_order(order.id)
+            elif status == OrderStatus.REJECTED:
+                self._order_manager.reject_order(order.id)
+            elif status == OrderStatus.EXPIRED:
+                self._order_manager.expire_order(order.id)
+        except Exception:
+            logger.exception(
+                "order_terminal_transition_failed",
+                order_id=order.id,
+                status=status.value,
+            )
+
+    async def _submit_bracket_children(self, order: Order) -> None:
+        if order.status != OrderStatus.FILLED:
+            return
+        children = [
+            child
+            for child in self._order_manager.order_book.all_orders()
+            if child.parent_order_id == order.id and child.broker_id is None
+        ]
+        for child in children:
+            await self._evaluate_and_submit(child)
+
+    async def _cancel_oco_orders(self) -> None:
+        for order in self._order_manager.order_book.all_orders():
+            if order.status != OrderStatus.CANCELLED:
+                continue
+            if not order.broker_id or order.broker_id in self._cancelled_broker_orders:
+                continue
+            try:
+                await self._broker.cancel_order(order.broker_id)
+                self._cancelled_broker_orders.add(order.broker_id)
+            except Exception:
+                logger.exception("oco_cancel_failed", order_id=order.id)
+
+    def _apply_submission_result(self, order: Order, result: BrokerOrderResult) -> None:
+        order.broker_id = result.broker_order_id
+        self._broker_order_map[result.broker_order_id] = order.id
+        self._client_order_map[order.client_order_id] = order.id
+        order.updated_at = datetime.now(tz=UTC)
+        self._order_manager.order_book.update(order)
+
+        if result.status in (OrderStatus.CANCELLED, OrderStatus.REJECTED, OrderStatus.EXPIRED):
+            self._apply_terminal_status(order, result.status)
+
+    async def _publish_risk_event(self, order: Order, decision: RiskDecision) -> None:
+        event_type = (
+            EventType.RISK_CHECK_PASSED if decision.approved else EventType.RISK_CHECK_FAILED
+        )
+        event = Event(
+            event_type=event_type,
+            source="risk_manager",
+            strategy_id=order.strategy_id,
+            symbol=order.symbol,
+            payload={
+                "order_id": order.id,
+                "signal_id": order.signal_id,
+                "approved": decision.approved,
+                "reason": decision.reason,
+                "checks": [
+                    {
+                        "name": check.name,
+                        "status": check.status.value,
+                        "reason": check.reason,
+                        "details": check.details,
+                    }
+                    for check in decision.checks
+                ],
+            },
+        )
+        await self._event_bus.publish(_RISK_STREAM, event)
+
+    async def _publish_order_event(
+        self,
+        order: Order,
+        status: OrderStatus,
+        *,
+        reason: str | None = None,
+    ) -> None:
+        event_type = _map_order_event(status)
+        event = Event(
+            event_type=event_type,
+            source="order_manager",
+            strategy_id=order.strategy_id,
+            symbol=order.symbol,
+            payload={
+                "order_id": order.id,
+                "broker_order_id": order.broker_id,
+                "client_order_id": order.client_order_id,
+                "signal_id": order.signal_id,
+                "status": status.value,
+                "side": order.side.value,
+                "order_type": order.type.value,
+                "quantity": str(order.quantity),
+                "filled_qty": str(order.filled_qty),
+                "avg_fill_price": str(order.avg_fill_price) if order.avg_fill_price else None,
+                "reason": reason,
+                "strategy_id": order.strategy_id,
+            },
+        )
+        await self._event_bus.publish(ORDERS_STREAM, event)
+
+    async def _publish_fill_event(
+        self,
+        order: Order,
+        fill_qty: Decimal,
+        fill_price: Decimal,
+    ) -> None:
+        event_type = (
+            EventType.ORDER_FILLED
+            if order.status == OrderStatus.FILLED
+            else EventType.ORDER_PARTIALLY_FILLED
+        )
+        event = Event(
+            event_type=event_type,
+            source="execution_gateway",
+            strategy_id=order.strategy_id,
+            symbol=order.symbol,
+            payload={
+                "order_id": order.id,
+                "broker_order_id": order.broker_id,
+                "client_order_id": order.client_order_id,
+                "signal_id": order.signal_id,
+                "strategy_id": order.strategy_id,
+                "symbol": order.symbol,
+                "fill_price": str(fill_price),
+                "fill_quantity": int(fill_qty),
+                "filled_qty": str(order.filled_qty),
+                "avg_fill_price": str(order.avg_fill_price) if order.avg_fill_price else None,
+                "status": order.status.value,
+            },
+        )
+        await self._event_bus.publish(ORDERS_STREAM, event)
+
+    async def _publish_system_event(
+        self,
+        event_type: EventType,
+        *,
+        details: dict[str, Any],
+    ) -> None:
+        event = Event(
+            event_type=event_type,
+            source="system",
+            payload=details,
+        )
+        await self._event_bus.publish(_SYSTEM_STREAM, event)
+
+    def _parse_signal_event(self, event: Event) -> Signal | None:
+        payload = event.payload
+        try:
+            return Signal(
+                id=str(payload.get("signal_id") or event.id),
+                signal_type=SignalType(str(payload["signal_type"])),
+                symbol=str(payload.get("symbol") or event.symbol or ""),
+                quantity=self._coerce_int(payload.get("quantity"), default=0),
+                price=self._dec_or_none(payload.get("price")),
+                stop_loss=self._dec_or_none(payload.get("stop_loss")),
+                take_profit=self._dec_or_none(payload.get("take_profit")),
+                reason=str(payload.get("reason", "")),
+                urgency=SignalUrgency(str(payload.get("urgency", SignalUrgency.NORMAL.value))),
+                strategy_id=str(payload.get("strategy_id") or event.strategy_id or ""),
+                timestamp=(
+                    datetime.fromisoformat(str(payload["timestamp"]))
+                    if payload.get("timestamp")
+                    else event.timestamp
+                ),
+                metadata=self._coerce_metadata(payload.get("metadata")),
+            )
+        except Exception:
+            logger.exception("signal_parse_failed", event_id=event.id, payload=payload)
+            return None
+
+    @staticmethod
+    def _coerce_int(value: object | None, *, default: int = 0) -> int:
+        if isinstance(value, int):
+            return value
+        if value is None or value == "":
+            return default
+        try:
+            return int(str(value))
+        except (ValueError, TypeError):
+            return default
+
+    @staticmethod
+    def _coerce_metadata(value: object | None) -> dict[str, object]:
+        if isinstance(value, Mapping):
+            return {str(key): val for key, val in value.items()}
+        if value is None:
+            return {}
+        return {}
+
+    def _is_trading_day(self, now: datetime) -> bool:
+        local_day = now.astimezone(self._tz).date()
+        return classify_date(local_day).is_trading_day
+
+    def _is_market_open(self, now: datetime) -> bool:
+        local_now = now.astimezone(self._tz)
+        trading_day = classify_date(local_now.date())
+        if not trading_day.is_trading_day:
+            return False
+        open_time = self._parse_hhmm(self._settings.trading.market_open)
+        close_time = (
+            time(hour=13, minute=0)
+            if trading_day.early_close
+            else self._parse_hhmm(self._settings.trading.market_close)
+        )
+        open_dt = datetime.combine(local_now.date(), open_time, tzinfo=self._tz)
+        close_dt = datetime.combine(local_now.date(), close_time, tzinfo=self._tz)
+        return open_dt <= local_now <= close_dt
+
+    def _is_within_boot_window(self, now: datetime) -> bool:
+        local_now = now.astimezone(self._tz)
+        trading_day = classify_date(local_now.date())
+        if not trading_day.is_trading_day:
+            return False
+
+        open_time = self._parse_hhmm(self._settings.trading.market_open)
+        pre_minutes = self._settings.trading.pre_market_boot_minutes
+        boot_time = _shift_time(open_time, -pre_minutes)
+        boot_dt = datetime.combine(local_now.date(), boot_time, tzinfo=self._tz)
+        close_time = (
+            time(hour=13, minute=0)
+            if trading_day.early_close
+            else self._parse_hhmm(self._settings.trading.market_close)
+        )
+        post_minutes = self._settings.trading.post_market_shutdown_minutes
+        shutdown_time = _shift_time(close_time, post_minutes)
+        shutdown_dt = datetime.combine(local_now.date(), shutdown_time, tzinfo=self._tz)
+        return boot_dt <= local_now <= shutdown_dt
+
+    @staticmethod
+    def _parse_hhmm(value: str) -> time:
+        hours, minutes = value.split(":")
+        return time(hour=int(hours), minute=int(minutes))
+
+    @staticmethod
+    def _dec(value: object) -> Decimal:
+        if value is None:
+            return Decimal("0")
+        if isinstance(value, Decimal):
+            return value
+        return Decimal(str(value))
+
+    @staticmethod
+    def _dec_or_none(value: object | None) -> Decimal | None:
+        if value is None or value == "":
+            return None
+        return TradingEngine._dec(value)
+
+    def _schedule_cancel(self, order: Order) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            logger.warning("kill_switch_cancel_no_loop")
+            return
+        task = loop.create_task(self._cancel_order(order))
+        self._track_background_task(task)
+
+    def _schedule_submit(self, order: Order) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            logger.warning("kill_switch_submit_no_loop")
+            return
+        task = loop.create_task(self._submit_order_direct(order))
+        self._track_background_task(task)
+
+    async def _cancel_order(self, order: Order) -> None:
+        if not order.broker_id:
+            return
+        try:
+            await self._broker.cancel_order(order.broker_id)
+        except Exception:
+            logger.exception("kill_switch_cancel_failed", order_id=order.id)
+
+    async def _submit_order_direct(self, order: Order) -> None:
+        try:
+            result = await self._broker.submit_order(order)
+        except Exception:
+            logger.exception("kill_switch_submit_failed", order_id=order.id)
+            return
+        self._apply_submission_result(order, result)
+        await self._publish_order_event(order, OrderStatus.NEW, reason="kill_switch")
+
+    def _track_background_task(self, task: asyncio.Task[None]) -> None:
+        self._background_tasks.add(task)
+
+        def _cleanup(done_task: asyncio.Task[None]) -> None:
+            self._background_tasks.discard(done_task)
+
+        task.add_done_callback(_cleanup)
+
+
+def _shift_time(base: time, minutes: int) -> time:
+    total = (base.hour * 60 + base.minute) + minutes
+    total = max(0, min(1439, total))
+    return time(hour=total // 60, minute=total % 60)
+
+
+def _map_order_event(status: OrderStatus) -> EventType:
+    if status == OrderStatus.REJECTED:
+        return EventType.ORDER_REJECTED
+    if status == OrderStatus.CANCELLED:
+        return EventType.ORDER_CANCELLED
+    if status == OrderStatus.EXPIRED:
+        return EventType.ORDER_EXPIRED
+    if status == OrderStatus.PARTIALLY_FILLED:
+        return EventType.ORDER_PARTIALLY_FILLED
+    if status == OrderStatus.FILLED:
+        return EventType.ORDER_FILLED
+    return EventType.ORDER_SUBMITTED

@@ -14,6 +14,7 @@ from algo_trading.config.models import (
     OrderType,
     PositionSizingConfig,
     PositionSizingMethod,
+    ReconciliationConfig,
     RiskConfig,
     Settings,
     SymbolsConfig,
@@ -72,6 +73,18 @@ class TestPositionSizingConfig:
     def test_risk_pct_too_high(self):
         with pytest.raises(ValueError):
             PositionSizingConfig(risk_per_trade_pct=Decimal("0.5"))
+
+
+class TestReconciliationConfig:
+    def test_defaults(self):
+        cfg = ReconciliationConfig()
+        assert cfg.enabled is True
+        assert cfg.periodic_minutes == 60
+        assert cfg.trigger_kill_switch_on_discrepancy is False
+
+    def test_invalid_interval(self):
+        with pytest.raises(ValueError):
+            ReconciliationConfig(periodic_minutes=1)
 
 
 class TestDatabaseConfig:
