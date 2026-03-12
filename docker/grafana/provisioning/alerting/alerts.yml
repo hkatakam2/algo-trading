@@ -1,0 +1,232 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: Trading Alerts
+    folder: Algo Trading
+    interval: 1m
+    rules:
+      - uid: latency-spike-data-to-signal
+        title: "Data-to-Signal Latency Spike"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: PBFA97CFB590B2093
+            model:
+              expr: "histogram_quantile(0.99, rate(algo_latency_data_to_signal_seconds_bucket[5m]))"
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.5]
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 2m
+        annotations:
+          summary: "Data-to-signal p99 latency exceeds 500ms"
+          description: "The p99 latency from market data arrival to signal generation has exceeded 500ms for 2 minutes. Current value: {{ $values.B }}s"
+        labels:
+          severity: warning
+          component: hot-path
+
+      - uid: latency-spike-signal-to-order
+        title: "Signal-to-Order Latency Spike"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: PBFA97CFB590B2093
+            model:
+              expr: "histogram_quantile(0.99, rate(algo_latency_signal_to_order_seconds_bucket[5m]))"
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [1.0]
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 2m
+        annotations:
+          summary: "Signal-to-order p99 latency exceeds 1s"
+          description: "The p99 latency from signal generation to order submission has exceeded 1 second for 2 minutes. Current value: {{ $values.B }}s"
+        labels:
+          severity: critical
+          component: hot-path
+
+      - uid: high-error-rate
+        title: "High Error Rate"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: PBFA97CFB590B2093
+            model:
+              expr: "sum(rate(algo_errors_total[5m])) * 60"
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [5]
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 3m
+        annotations:
+          summary: "Error rate exceeds 5 errors/minute"
+          description: "The combined error rate across all categories has exceeded 5 errors/minute for 3 minutes. Current value: {{ $values.B }} errors/min"
+        labels:
+          severity: critical
+          component: system
+
+      - uid: trading-engine-down
+        title: "Trading Engine Down"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: PBFA97CFB590B2093
+            model:
+              expr: "up{job=\"trading-engine\"}"
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+              refId: C
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          summary: "Trading engine is unreachable"
+          description: "Prometheus cannot scrape the trading engine metrics endpoint. The service may be down or network connectivity is broken."
+        labels:
+          severity: critical
+          component: system
+
+      - uid: high-order-rejection-rate
+        title: "High Order Rejection Rate"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: PBFA97CFB590B2093
+            model:
+              expr: "rate(algo_orders_total{status=\"rejected\"}[5m]) / (rate(algo_orders_total{status=\"submitted\"}[5m]) > 0)"
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.3]
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          summary: "Order rejection rate exceeds 30%"
+          description: "More than 30% of submitted orders are being rejected over the last 5 minutes. This may indicate a risk manager or broker connectivity issue."
+        labels:
+          severity: warning
+          component: orders

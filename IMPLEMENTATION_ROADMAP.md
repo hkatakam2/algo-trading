@@ -276,12 +276,12 @@
 
 ### Epic 3.3 — Grafana Dashboard
 
-- [ ] Set up Prometheus container in Docker Compose
-- [ ] Set up Grafana container in Docker Compose
-- [ ] Add Loki container to Docker Compose for structured log aggregation
-- [ ] Create trading dashboard: P&L chart, position count, exposure, order flow
-- [ ] Create system health dashboard: latency, error rates, connectivity status, uptime
-- [ ] Configure Grafana alerts for anomalies (latency spike, error rate threshold)
+- [x] Set up Prometheus container in Docker Compose
+- [x] Set up Grafana container in Docker Compose
+- [x] Add Loki container to Docker Compose for structured log aggregation
+- [x] Create trading dashboard: P&L chart, position count, exposure, order flow
+- [x] Create system health dashboard: latency, error rates, connectivity status, uptime
+- [x] Configure Grafana alerts for anomalies (latency spike, error rate threshold)
 
 ### Epic 3.4 — End-of-Day Report
 
