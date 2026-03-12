@@ -187,3 +187,9 @@ notifications:
     auth_token_env: "TWILIO_AUTH_TOKEN"
     from_number: ""
     to_number: ""
+
+# --- End-of-Day Report ---
+eod_report:
+  enabled: false
+  # Schedule time (Eastern) — after market close
+  schedule: "16:15"

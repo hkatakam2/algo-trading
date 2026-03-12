@@ -15,6 +15,7 @@ from algo_trading.api.kill_switch import register_kill_switch_routes
 from algo_trading.config import load_config
 from algo_trading.health import register_health_routes
 from algo_trading.logging import get_logger, setup_logging
+from algo_trading.reports.scheduler import EODReportService
 from algo_trading.system import TradingEngine, TradingScheduler
 
 # Load configuration before creating the app
@@ -27,7 +28,13 @@ logger = get_logger("SYSTEM")
 logger.info("trading_engine_starting", env=settings.env.value)
 
 engine = TradingEngine(settings)
-scheduler = TradingScheduler(engine, settings)
+eod_report_service = EODReportService(
+    settings.eod_report,
+    settings.notifications.email,
+    engine.event_store,
+    timezone=settings.trading.timezone,
+)
+scheduler = TradingScheduler(engine, settings, eod_report_service=eod_report_service)
 
 
 @asynccontextmanager

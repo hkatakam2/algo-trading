@@ -1,4 +1,4 @@
-"""Task scheduler for market boot, shutdown, and reconciliation."""
+"""Task scheduler for market boot, shutdown, reconciliation, and EOD reports."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from algo_trading.config import Settings
 from algo_trading.logging import get_logger
+from algo_trading.reports.scheduler import EODReportService
 from algo_trading.system.engine import TradingEngine, _shift_time
 
 logger = get_logger("SYSTEM")
@@ -21,12 +22,19 @@ logger = get_logger("SYSTEM")
 class TradingScheduler:
     """APScheduler wrapper for trading lifecycle tasks."""
 
-    def __init__(self, engine: TradingEngine, settings: Settings) -> None:
+    def __init__(
+        self,
+        engine: TradingEngine,
+        settings: Settings,
+        *,
+        eod_report_service: EODReportService | None = None,
+    ) -> None:
         self._engine = engine
         self._settings = settings
         self._scheduler = AsyncIOScheduler(timezone=settings.trading.timezone)
         self._tracked_tasks: set[asyncio.Task[None]] = set()
         self._running = False
+        self._eod_report_service = eod_report_service
 
     def start(self) -> None:
         if self._running:
@@ -59,6 +67,30 @@ class TradingScheduler:
             id="periodic_reconcile",
             replace_existing=True,
         )
+
+        # Schedule EOD report after market close
+        if self._eod_report_service and self._eod_report_service.enabled:
+            eod_time = self._eod_report_service.schedule_time
+            eod_service = self._eod_report_service
+            assert eod_service is not None
+
+            async def _run_eod_report() -> None:
+                await eod_service.run()
+
+            self._scheduler.add_job(
+                self._wrap_async(_run_eod_report, "eod_report"),
+                CronTrigger(
+                    hour=eod_time.hour,
+                    minute=eod_time.minute,
+                    day_of_week="mon-fri",
+                ),
+                id="eod_report",
+                replace_existing=True,
+            )
+            logger.info(
+                "eod_report_scheduled",
+                time=f"{eod_time.hour:02d}:{eod_time.minute:02d}",
+            )
 
         self._scheduler.start()
         self._running = True

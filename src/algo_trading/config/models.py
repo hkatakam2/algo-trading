@@ -286,6 +286,13 @@ class SMSConfig(BaseModel):
     to_number: str = ""
 
 
+class EODReportConfig(BaseModel):
+    """End-of-day report settings."""
+
+    enabled: bool = False
+    schedule: str = Field(default="16:15", pattern=r"^\d{2}:\d{2}$")
+
+
 class NotificationsConfig(BaseModel):
     """Notification service settings."""
 
@@ -320,6 +327,7 @@ class Settings(BaseModel):
     reconciliation: ReconciliationConfig = Field(default_factory=ReconciliationConfig)
     api: APIConfig = Field(default_factory=APIConfig)
     notifications: NotificationsConfig = Field(default_factory=NotificationsConfig)
+    eod_report: EODReportConfig = Field(default_factory=EODReportConfig)
 
     @model_validator(mode="after")
     def live_safety_checks(self) -> Settings:

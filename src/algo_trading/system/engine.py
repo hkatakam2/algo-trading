@@ -14,6 +14,7 @@ from algo_trading.config.calendar import classify_date
 from algo_trading.event_bus.hot_path import HotPathEventBus
 from algo_trading.event_bus.in_process import InProcessEventBus
 from algo_trading.event_bus.redis_streams import RedisStreamsEventBus
+from algo_trading.event_store.base import EventStore
 from algo_trading.event_store.postgres import PostgresEventStore
 from algo_trading.event_store.writer import EventWriter
 from algo_trading.execution.alpaca import AlpacaAdapter
@@ -99,6 +100,10 @@ class TradingEngine:
     @property
     def kill_switch(self) -> KillSwitchService:
         return self._kill_switch
+
+    @property
+    def event_store(self) -> EventStore:
+        return self._event_store
 
     @property
     def is_running(self) -> bool:
