@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "trading-engine"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["trading-engine:8000"]
+        labels:
+          service: "algo-trading"
+          environment: "dev"
+    scrape_interval: 5s

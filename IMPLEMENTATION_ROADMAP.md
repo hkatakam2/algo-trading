@@ -256,32 +256,32 @@
 
 ### Epic 3.1 — Notification Service
 
-- [ ] Define notification routing rules (event type + priority → channels)
-- [ ] Implement push notification sender (Firebase Cloud Messaging / FCM)
-- [ ] Implement email sender (SendGrid API)
-- [ ] Implement SMS sender (Twilio API)
-- [ ] Implement notification router: subscribe to event bus → apply rules → dispatch to channels
-- [ ] Implement notification rate limiting (batch fills if > N per minute; never batch critical alerts)
-- [ ] Implement notification priority levels: LOW, NORMAL, HIGH, CRITICAL
-- [ ] Configure notification rules per blueprint §10.3 (fill → push; daily loss approaching → push+SMS; kill switch → push+SMS+email; EOD → email)
+- [x] Define notification routing rules (event type + priority → channels)
+- [x] Implement push notification sender (Firebase Cloud Messaging / FCM)
+- [x] Implement email sender (SendGrid API)
+- [x] Implement SMS sender (Twilio API)
+- [x] Implement notification router: subscribe to event bus → apply rules → dispatch to channels
+- [x] Implement notification rate limiting (batch fills if > N per minute; never batch critical alerts)
+- [x] Implement notification priority levels: LOW, NORMAL, HIGH, CRITICAL
+- [x] Configure notification rules per blueprint §10.3 (fill → push; daily loss approaching → push+SMS; kill switch → push+SMS+email; EOD → email)
 
 ### Epic 3.2 — Prometheus Metrics
 
-- [ ] Instrument: order count (submitted, filled, rejected, cancelled)
-- [ ] Instrument: P&L (realized, unrealized, daily total)
-- [ ] Instrument: latency histograms (data-to-signal, signal-to-order, order-to-fill)
-- [ ] Instrument: error counts by category (data, broker, system)
-- [ ] Instrument: active positions count, total exposure
-- [ ] Expose `/metrics` endpoint for Prometheus scraping
+- [x] Instrument: order count (submitted, filled, rejected, cancelled)
+- [x] Instrument: P&L (realized, unrealized, daily total)
+- [x] Instrument: latency histograms (data-to-signal, signal-to-order, order-to-fill)
+- [x] Instrument: error counts by category (data, broker, system)
+- [x] Instrument: active positions count, total exposure
+- [x] Expose `/metrics` endpoint for Prometheus scraping
 
 ### Epic 3.3 — Grafana Dashboard
 
-- [ ] Set up Prometheus container in Docker Compose
-- [ ] Set up Grafana container in Docker Compose
-- [ ] Add Loki container to Docker Compose for structured log aggregation
-- [ ] Create trading dashboard: P&L chart, position count, exposure, order flow
-- [ ] Create system health dashboard: latency, error rates, connectivity status, uptime
-- [ ] Configure Grafana alerts for anomalies (latency spike, error rate threshold)
+- [x] Set up Prometheus container in Docker Compose
+- [x] Set up Grafana container in Docker Compose
+- [x] Add Loki container to Docker Compose for structured log aggregation
+- [x] Create trading dashboard: P&L chart, position count, exposure, order flow
+- [x] Create system health dashboard: latency, error rates, connectivity status, uptime
+- [x] Configure Grafana alerts for anomalies (latency spike, error rate threshold)
 
 ### Epic 3.4 — End-of-Day Report
 
