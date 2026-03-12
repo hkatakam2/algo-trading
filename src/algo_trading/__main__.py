@@ -15,6 +15,7 @@ from algo_trading.api.kill_switch import register_kill_switch_routes
 from algo_trading.config import load_config
 from algo_trading.health import register_health_routes
 from algo_trading.logging import get_logger, setup_logging
+from algo_trading.metrics import register_metrics_routes
 from algo_trading.system import TradingEngine, TradingScheduler
 
 # Load configuration before creating the app
@@ -53,6 +54,7 @@ app = FastAPI(
 
 register_health_routes(app)
 register_kill_switch_routes(app)
+register_metrics_routes(app)
 
 
 def main() -> None:

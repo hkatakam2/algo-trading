@@ -20,6 +20,7 @@ from algo_trading.execution.alpaca import AlpacaAdapter
 from algo_trading.execution.broker import BrokerAdapter, BrokerOrderResult, OrderUpdate
 from algo_trading.logging import get_logger
 from algo_trading.market_data.handler import MARKET_DATA_STREAM, MarketDataHandler
+from algo_trading.metrics.collectors import MetricsCollector
 from algo_trading.order.manager import OrderManager
 from algo_trading.order.models import Order, OrderStatus, Position
 from algo_trading.order.reconciliation import PositionReconciler
@@ -77,6 +78,8 @@ class TradingEngine:
             config=settings.reconciliation,
             kill_switch=self._kill_switch,
         )
+
+        self._metrics = MetricsCollector(self._order_manager)
 
         self._market_prices: dict[str, Decimal] = {}
         self._halted_symbols: set[str] = set()
@@ -245,6 +248,10 @@ class TradingEngine:
             self._update_market_price(symbol, price)
             return
 
+        if event.event_type in (EventType.DATA_DISCONNECTED, EventType.DATA_STALE):
+            self._metrics.record_error_event(event)
+            return
+
         if event.event_type == EventType.TRADING_HALT:
             self._halted_symbols.add(symbol)
             return
@@ -253,6 +260,7 @@ class TradingEngine:
             self._halted_symbols.discard(symbol)
 
     async def _handle_signal_event(self, event: Event) -> None:
+        self._metrics.record_signal_generated(event)
         signal = self._parse_signal_event(event)
         if signal is None:
             return
@@ -299,6 +307,7 @@ class TradingEngine:
             order = self._order_manager.apply_fill(order.id, fill_qty, fill_price)
             self._note_trade_fill()
             await self._publish_fill_event(order, fill_qty, fill_price)
+            self._metrics.update_pnl_and_positions()
             await self._submit_bracket_children(order)
             await self._cancel_oco_orders()
             return
@@ -340,6 +349,10 @@ class TradingEngine:
             await self._evaluate_and_submit(order)
 
     async def _evaluate_and_submit(self, order: Order) -> None:
+        # Record signal-to-order latency
+        if order.signal_id:
+            self._metrics.record_signal_to_order_latency(order.signal_id, datetime.now(tz=UTC))
+
         state = await self._build_portfolio_state()
         if state is None:
             self._order_manager.reject_order(order.id)
@@ -362,6 +375,7 @@ class TradingEngine:
             result = await self._broker.submit_order(order)
         except Exception as exc:
             logger.exception("order_submit_failed", order_id=order.id, error=str(exc))
+            self._metrics.record_broker_error()
             self._order_manager.reject_order(order.id)
             await self._publish_order_event(order, OrderStatus.REJECTED, reason=str(exc))
             return
@@ -455,6 +469,7 @@ class TradingEngine:
             return
         self._market_prices[symbol] = price
         self._order_manager.mark_price(symbol, price)
+        self._metrics.update_pnl_and_positions()
 
     def _resolve_order(self, update: OrderUpdate) -> Order | None:
         order_id = None
@@ -573,6 +588,7 @@ class TradingEngine:
                 "strategy_id": order.strategy_id,
             },
         )
+        self._metrics.record_order_event(event)
         await self._event_bus.publish(ORDERS_STREAM, event)
 
     async def _publish_fill_event(
@@ -605,6 +621,7 @@ class TradingEngine:
                 "status": order.status.value,
             },
         )
+        self._metrics.record_order_event(event)
         await self._event_bus.publish(ORDERS_STREAM, event)
 
     async def _publish_system_event(
@@ -618,6 +635,8 @@ class TradingEngine:
             source="system",
             payload=details,
         )
+        if event_type == EventType.SYSTEM_ERROR:
+            self._metrics.record_error_event(event)
         await self._event_bus.publish(_SYSTEM_STREAM, event)
 
     def _parse_signal_event(self, event: Event) -> Signal | None:

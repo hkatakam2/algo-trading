@@ -267,12 +267,12 @@
 
 ### Epic 3.2 — Prometheus Metrics
 
-- [ ] Instrument: order count (submitted, filled, rejected, cancelled)
-- [ ] Instrument: P&L (realized, unrealized, daily total)
-- [ ] Instrument: latency histograms (data-to-signal, signal-to-order, order-to-fill)
-- [ ] Instrument: error counts by category (data, broker, system)
-- [ ] Instrument: active positions count, total exposure
-- [ ] Expose `/metrics` endpoint for Prometheus scraping
+- [x] Instrument: order count (submitted, filled, rejected, cancelled)
+- [x] Instrument: P&L (realized, unrealized, daily total)
+- [x] Instrument: latency histograms (data-to-signal, signal-to-order, order-to-fill)
+- [x] Instrument: error counts by category (data, broker, system)
+- [x] Instrument: active positions count, total exposure
+- [x] Expose `/metrics` endpoint for Prometheus scraping
 
 ### Epic 3.3 — Grafana Dashboard
 
