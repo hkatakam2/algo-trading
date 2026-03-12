@@ -1,6 +1,6 @@
 .PHONY: help install install-dev venv run test test-unit test-integration test-e2e \
         lint format type-check pre-commit-install pre-commit-run clean \
-        docker-build docker-up docker-down docker-logs docker-ps
+        docker-build docker-up docker-down docker-logs docker-ps load-test-api
 
 PYTHON := python3
 VENV := .venv
@@ -40,6 +40,9 @@ help:
 	@echo "    docker-down       Stop and remove all services"
 	@echo "    docker-logs       Tail logs from all services"
 	@echo "    docker-ps         Show running services"
+	@echo ""
+	@echo "  Load Testing:"
+	@echo "    load-test-api     Run API load test (requires k6)"
 	@echo ""
 	@echo "  Maintenance:"
 	@echo "    clean             Remove build artifacts and caches"
@@ -99,6 +102,11 @@ docker-logs:
 
 docker-ps:
 	docker compose ps
+
+load-test-api:
+	API_BASE_URL=$${API_BASE_URL:-https://localhost} \
+	API_INSECURE=$${API_INSECURE:-true} \
+	k6 run -e API_BASE_URL=$$API_BASE_URL -e API_INSECURE=$$API_INSECURE load_tests/api_mobile.k6.js
 
 clean:
 	rm -rf build/ dist/ *.egg-info/

@@ -1,0 +1,10 @@
+# Local TLS termination for development/load testing.
+# Production should terminate TLS at the ALB and forward to the API service.
+:80 {
+    redir https://{host}{uri} permanent
+}
+
+:443 {
+    tls internal
+    reverse_proxy api:8000
+}

@@ -341,9 +341,9 @@
 
 ### Epic 4.3 — API Deployment
 
-- [ ] Add FastAPI service to Docker Compose
-- [ ] Configure TLS termination (via reverse proxy or ALB in production)
-- [ ] Load test API endpoints under simulated mobile app usage
+- [x] Add FastAPI service to Docker Compose
+- [x] Configure TLS termination (via reverse proxy or ALB in production)
+- [x] Load test API endpoints under simulated mobile app usage
 
 ### Epic 4.4 — Phase 4 Testing
 

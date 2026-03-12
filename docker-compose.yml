@@ -1,24 +1,53 @@
+x-service-defaults: &service-defaults
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  env_file:
+    - .env
+  environment:
+    POSTGRES_HOST: postgres
+    REDIS_HOST: redis
+  volumes:
+    - trading-logs:/app/logs
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  networks:
+    - algo-net
+
 services:
   trading-engine:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    <<: *service-defaults
     container_name: algo-trading-engine
-    restart: unless-stopped
     ports:
       - "8000:8000"
-    env_file:
-      - .env
-    environment:
-      POSTGRES_HOST: postgres
-      REDIS_HOST: redis
+
+  api:
+    <<: *service-defaults
+    container_name: algo-trading-api
+    profiles:
+      - api
+    # NOTE: This runs the same engine+API process. Do not run alongside trading-engine.
+
+  api-proxy:
+    image: caddy:2-alpine
+    container_name: algo-api-proxy
+    profiles:
+      - api
+    restart: unless-stopped
+    ports:
+      - "443:443"
+      - "80:80"
     volumes:
-      - trading-logs:/app/logs
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      api:
+        condition: service_started
     networks:
       - algo-net
 
@@ -67,6 +96,8 @@ volumes:
   postgres-data:
   redis-data:
   trading-logs:
+  caddy-data:
+  caddy-config:
 
 networks:
   algo-net:
