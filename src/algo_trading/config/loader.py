@@ -32,6 +32,7 @@ RESTART_REQUIRED_SECTIONS: frozenset[str] = frozenset(
         "database",
         "redis",
         "api",
+        "secrets",
     }
 )
 

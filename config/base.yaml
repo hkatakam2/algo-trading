@@ -202,6 +202,31 @@ notifications:
     from_number: ""
     to_number: ""
 
+# --- Secrets ---
+secrets:
+  # Provider: "local" reads from env vars / .env file; "aws" reads from AWS Secrets Manager
+  provider: "local"
+  # Path to .env file (local provider only, relative to working directory)
+  env_file: ".env"
+  # AWS Secrets Manager settings (used when provider is "aws")
+  aws_secret_name: "algo-trading/secrets"
+  aws_region: "us-east-1"
+  aws_cache_ttl_seconds: 300
+  # API key scopes: each scope maps to env var names for api_key + api_secret
+  # trading_engine: full read + write + trade (core engine)
+  # mobile_app: read positions + close positions only
+  # watchdog: read positions + emergency close all
+  scopes:
+    trading_engine:
+      api_key: "ALPACA_API_KEY"
+      api_secret: "ALPACA_API_SECRET"
+    mobile_app:
+      api_key: "ALPACA_MOBILE_API_KEY"
+      api_secret: "ALPACA_MOBILE_API_SECRET"
+    watchdog:
+      api_key: "ALPACA_WATCHDOG_API_KEY"
+      api_secret: "ALPACA_WATCHDOG_API_SECRET"
+
 # --- End-of-Day Report ---
 eod_report:
   enabled: false

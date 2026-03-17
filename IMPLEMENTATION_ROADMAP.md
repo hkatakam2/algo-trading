@@ -360,57 +360,118 @@
 **Goal:** Go live with real money, cautiously.
 **Deliverable:** Live trading system on AWS with full monitoring, alerting, watchdog, and intervention capability.
 
-### Epic 5.1 — AWS Infrastructure
+> **Recommended approach:**
+> 1. Build all application code now — watchdog, secrets abstraction, CI pipeline, regulatory logic
+> 2. Use Docker Compose as your "production" environment locally — it already mirrors the real architecture (Postgres, Redis, app containers)
+> 3. Write infrastructure as code (Terraform) — you can write and validate the IaC templates without an AWS account (`terraform validate`, or just have the files ready)
+> 4. When you create an AWS account — apply the IaC, flip the secrets provider, push images to ECR, and you're live
 
-- [ ] Create VPC with public and private subnets in us-east-1
-- [ ] Set up NAT Gateway for outbound access from private subnet
-- [ ] Provision EC2 instance (c5.large) in private subnet for trading engine
-- [ ] Provision RDS PostgreSQL (db.t3.medium, Multi-AZ) in private subnet
-- [ ] Provision ElastiCache Redis (cache.t3.micro) in private subnet
-- [ ] Provision ALB in public subnet for mobile API
-- [ ] Configure security groups (strict: only necessary ports/IPs)
-- [ ] Configure IAM role for EC2 (least privilege: Secrets Manager read, S3 write, CloudWatch write)
-- [ ] Set up S3 bucket for log archives and backups (encrypted)
+---
 
-### Epic 5.2 — Secrets & Security
+### Step 1: Build Locally (No AWS Account Needed)
+
+#### Epic 5.2 — Secrets Abstraction
+
+- [x] Define `SecretsProvider` interface (abstract base class) with `get_secret(key)` method
+- [x] Implement `LocalSecretsProvider` — reads secrets from `.env` file or environment variables
+- [x] Implement `AWSSecretsProvider` (stubbed) — reads secrets from AWS Secrets Manager (code ready, untested until AWS)
+- [x] Configure provider selection via config: `secrets.provider: local | aws`
+- [x] Store separate API key scopes: trading engine (full), mobile app (read+close), watchdog (read+emergency close)
+- [ ] Enable 2FA on GitHub and Alpaca accounts
+
+#### Epic 5.3 — Watchdog Service
+
+- [ ] Implement watchdog as standalone Python module (deployable later as AWS Lambda or separate container)
+- [ ] Watchdog pings trading engine health endpoint every 1 minute during market hours
+- [ ] After 3 consecutive failures: send SMS + push emergency alert via notification service
+- [ ] After 3 consecutive failures: optionally call Alpaca API directly to cancel orders and close positions
+- [ ] After 3 consecutive failures: optionally trigger container restart (Docker) or EC2 auto-restart (AWS)
+- [ ] Watchdog uses its own Alpaca API key (separate from trading engine)
+- [ ] Add watchdog to Docker Compose for local testing
+- [ ] Write unit tests: health check logic, failure counting, alert thresholds
+- [ ] Integration test: simulate engine failure in Docker Compose, verify watchdog detects and alerts
+
+#### Epic 5.4 — CI/CD Pipeline (GitHub Actions — Free)
+
+- [ ] Set up GitHub Actions workflow: lint (ruff), type check (mypy), unit tests on push
+- [ ] Set up GitHub Actions workflow: integration tests on push (with Docker Compose services)
+- [ ] Build Docker images on merge to main (push to registry deferred until AWS/ECR)
+- [ ] Enforce rule: no deployments during market hours (pipeline guard check)
+- [ ] Tag every build with Git commit SHA
+- [ ] Configure dependency vulnerability scanning (Dependabot or Snyk)
+- [ ] Add manual approval gate step (ready for live deploy workflow later)
+
+#### Epic 5.7 — Regulatory & Operational Logic
+
+- [ ] Implement PDT tracking: count day trades, warn if margin account < $25k
+- [ ] Implement wash sale flagging for tax reporting
+- [ ] Subscribe to corporate action events (splits, dividends) and handle position/data adjustments
+- [ ] Export trade records in tax-ready format (CSV: date, symbol, action, qty, price, fees, proceeds, cost basis)
+- [ ] Document emergency procedures (system down, unauthorized trades, security breach)
+- [ ] Write unit tests for PDT tracking, wash sale detection, and tax export
+
+#### Epic 5.1a — Infrastructure as Code (Terraform — No AWS Account Needed)
+
+- [ ] Set up Terraform project structure (`infra/` directory with modules)
+- [ ] Write VPC module: public and private subnets in us-east-1, NAT Gateway
+- [ ] Write compute module: EC2 instance (c5.large) in private subnet
+- [ ] Write database module: RDS PostgreSQL (db.t3.medium, Multi-AZ) in private subnet
+- [ ] Write cache module: ElastiCache Redis (cache.t3.micro) in private subnet
+- [ ] Write load balancer module: ALB in public subnet for mobile API
+- [ ] Write security module: security groups (strict: only necessary ports/IPs)
+- [ ] Write IAM module: EC2 role (least privilege: Secrets Manager read, S3 write, CloudWatch write)
+- [ ] Write S3 module: log archives and backups bucket (encrypted)
+- [ ] Write Lambda module: watchdog function deployment
+- [ ] Validate all Terraform with `terraform validate` and `terraform fmt`
+- [ ] Add Terraform linting to CI pipeline (tflint)
+
+#### Epic 5.5a — Monitoring & Alerting (Local)
+
+- [ ] Verify Prometheus + Grafana dashboards work against Docker Compose stack
+- [ ] Set up Grafana Loki for centralized log aggregation in Docker Compose
+- [ ] Create alerting rules in Grafana: error rate, latency, risk breaches
+
+---
+
+### Step 2: Deploy to AWS (After Creating AWS Account)
+
+#### Epic 5.1b — Apply AWS Infrastructure
+
+- [ ] Create AWS account and enable 2FA
+- [ ] Run `terraform apply` to provision all infrastructure
+- [ ] Verify all resources created correctly (VPC, EC2, RDS, ElastiCache, ALB, S3)
+- [ ] Disable password-based SSH; key-based only on EC2
+
+#### Epic 5.2b — Secrets & Security (AWS)
 
 - [ ] Store Alpaca live API keys in AWS Secrets Manager
-- [ ] Store separate API keys: trading engine (full), mobile app (read+close), watchdog (read+emergency close)
-- [ ] Configure system to read secrets from Secrets Manager (not env vars or config files)
-- [ ] Disable password-based SSH; key-based only
-- [ ] Enable 2FA on AWS, GitHub, Alpaca accounts
+- [ ] Store watchdog's own Alpaca API key in Secrets Manager (separate from trading engine)
+- [ ] Switch secrets provider config from `local` to `aws`
 - [ ] Enable RDS encryption at rest
 - [ ] Enable ElastiCache in-transit encryption
 - [ ] Configure TLS 1.3 on ALB
 
-### Epic 5.3 — Watchdog
+#### Epic 5.4b — CI/CD Pipeline (AWS Deployment)
 
-- [ ] Implement watchdog as AWS Lambda (or separate lightweight EC2 in us-west-2)
-- [ ] Watchdog pings trading engine health endpoint every 1 minute during market hours
-- [ ] After 3 consecutive failures: send SMS + push emergency alert
-- [ ] After 3 consecutive failures: optionally call Alpaca API directly to cancel orders and close positions
-- [ ] After 3 consecutive failures: optionally trigger EC2 auto-restart
-- [ ] Store watchdog's own Alpaca API key in Secrets Manager (separate from trading engine)
-
-### Epic 5.4 — CI/CD Pipeline
-
-- [ ] Set up GitHub Actions: lint, type check, unit tests, integration tests on push
-- [ ] Build Docker images and push to AWS ECR on merge to main
+- [ ] Push Docker images to AWS ECR on merge to main
 - [ ] Auto-deploy to paper trading environment on merge to main
-- [ ] Manual approval gate before deploying to live environment
-- [ ] Enforce rule: no deployments during market hours (pipeline guard)
-- [ ] Tag every deployment with Git commit SHA
-- [ ] Configure dependency vulnerability scanning (Dependabot or Snyk)
+- [ ] Wire up manual approval gate for live deployments
 
-### Epic 5.5 — Monitoring & Alerting (Production)
+#### Epic 5.5b — Monitoring & Alerting (AWS)
 
 - [ ] Configure CloudWatch alarms: EC2 health, CPU > 80%, disk > 80%, memory
 - [ ] Configure CloudWatch alarm: application error rate threshold
-- [ ] Set up Grafana Loki for centralized log aggregation (or ship JSON logs to CloudWatch Logs)
-- [ ] Verify Prometheus + Grafana dashboards work against production data
+- [ ] Ship JSON logs to CloudWatch Logs (or Grafana Loki on EC2)
 - [ ] Set up backup schedule: daily RDS snapshots, S3 lifecycle policies
 
-### Epic 5.6 — Go-Live Checklist
+#### Epic 5.3b — Deploy Watchdog to AWS
+
+- [ ] Deploy watchdog as AWS Lambda in us-west-2 (or separate lightweight EC2)
+- [ ] Configure watchdog to read its API key from Secrets Manager
+- [ ] Verify watchdog can reach trading engine health endpoint through ALB
+- [ ] Test watchdog detects simulated engine failure and triggers alerts + emergency close
+
+#### Epic 5.6 — Go-Live Checklist
 
 - [ ] Paper traded for at least 2 full weeks with zero bugs
 - [ ] All 10 risk limits individually tested (tripped and verified)
@@ -425,14 +486,6 @@
 - [ ] Start with 1/10th intended position sizes for first week
 - [ ] Verify: fills match expectations, P&L accurate, notifications work, reconciliation passes
 - [ ] Gradually increase position sizes over 2–4 weeks
-
-### Epic 5.7 — Regulatory & Operational Setup
-
-- [ ] Configure PDT tracking (if margin account < $25k)
-- [ ] Configure wash sale flagging for tax reporting
-- [ ] Subscribe to corporate action events (splits, dividends) and handle position/data adjustments
-- [ ] Document emergency procedures (system down, unauthorized trades, security breach)
-- [ ] Export trade records in tax-ready format (CSV: date, symbol, action, qty, price, fees, proceeds, cost basis)
 
 ---
 

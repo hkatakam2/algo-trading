@@ -328,6 +328,32 @@ class SMSConfig(BaseModel):
     to_number: str = ""
 
 
+class SecretsConfig(BaseModel):
+    """Secrets provider configuration."""
+
+    provider: str = Field(default="local", pattern=r"^(local|aws)$")
+    env_file: str = ".env"
+    aws_secret_name: str = "algo-trading/secrets"  # noqa: S105
+    aws_region: str = "us-east-1"
+    aws_cache_ttl_seconds: int = Field(default=300, ge=0)
+    scopes: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "trading_engine": {
+                "api_key": "ALPACA_API_KEY",
+                "api_secret": "ALPACA_API_SECRET",
+            },
+            "mobile_app": {
+                "api_key": "ALPACA_MOBILE_API_KEY",
+                "api_secret": "ALPACA_MOBILE_API_SECRET",
+            },
+            "watchdog": {
+                "api_key": "ALPACA_WATCHDOG_API_KEY",
+                "api_secret": "ALPACA_WATCHDOG_API_SECRET",
+            },
+        }
+    )
+
+
 class EODReportConfig(BaseModel):
     """End-of-day report settings."""
 
@@ -369,6 +395,7 @@ class Settings(BaseModel):
     reconciliation: ReconciliationConfig = Field(default_factory=ReconciliationConfig)
     api: APIConfig = Field(default_factory=APIConfig)
     notifications: NotificationsConfig = Field(default_factory=NotificationsConfig)
+    secrets: SecretsConfig = Field(default_factory=SecretsConfig)
     eod_report: EODReportConfig = Field(default_factory=EODReportConfig)
 
     @model_validator(mode="after")
