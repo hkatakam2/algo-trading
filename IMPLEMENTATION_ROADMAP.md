@@ -393,13 +393,13 @@
 
 #### Epic 5.4 — CI/CD Pipeline (GitHub Actions — Free)
 
-- [ ] Set up GitHub Actions workflow: lint (ruff), type check (mypy), unit tests on push
-- [ ] Set up GitHub Actions workflow: integration tests on push (with Docker Compose services)
-- [ ] Build Docker images on merge to main (push to registry deferred until AWS/ECR)
-- [ ] Enforce rule: no deployments during market hours (pipeline guard check)
-- [ ] Tag every build with Git commit SHA
-- [ ] Configure dependency vulnerability scanning (Dependabot or Snyk)
-- [ ] Add manual approval gate step (ready for live deploy workflow later)
+- [x] Set up GitHub Actions workflow: lint (ruff), type check (mypy), unit tests on push
+- [x] Set up GitHub Actions workflow: integration tests on push (with Docker Compose services)
+- [x] Build Docker images on merge to main (push to registry deferred until AWS/ECR)
+- [x] Enforce rule: no deployments during market hours (pipeline guard check)
+- [x] Tag every build with Git commit SHA
+- [x] Configure dependency vulnerability scanning (Dependabot or Snyk)
+- [x] Add manual approval gate step (ready for live deploy workflow later)
 
 #### Epic 5.7 — Regulatory & Operational Logic
 

@@ -1,0 +1,83 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Deployment target"
+        required: true
+        type: choice
+        options:
+          - paper
+          - live
+      confirm_off_hours:
+        description: "I confirm this deploy is outside market hours"
+        required: true
+        type: boolean
+        default: false
+
+jobs:
+  market-hours-guard:
+    name: Market Hours Guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check market hours (US Eastern)
+        run: |
+          # Get current time in US Eastern
+          CURRENT_HOUR=$(TZ="America/New_York" date +%H)
+          CURRENT_MIN=$(TZ="America/New_York" date +%M)
+          DAY_OF_WEEK=$(TZ="America/New_York" date +%u)  # 1=Monday, 7=Sunday
+          CURRENT_TIME="${CURRENT_HOUR}${CURRENT_MIN}"
+          ET_NOW=$(TZ="America/New_York" date "+%Y-%m-%d %H:%M %Z")
+
+          echo "Current time: ${ET_NOW}"
+          echo "Day of week: ${DAY_OF_WEEK} (1=Mon, 7=Sun)"
+
+          # Market hours: Mon-Fri 09:30-16:00 ET (with 30min buffer on each side)
+          # Blocked window: Mon-Fri 09:00-16:30 ET
+          if [ "$DAY_OF_WEEK" -le 5 ] && [ "$CURRENT_TIME" -ge "0900" ] && [ "$CURRENT_TIME" -le "1630" ]; then
+            echo "::error::BLOCKED: Deployments are not allowed during market hours (09:00-16:30 ET, Mon-Fri)."
+            echo "::error::Current time: ${ET_NOW}"
+            echo "::error::Wait until after 16:30 ET or deploy on weekends."
+            exit 1
+          fi
+
+          echo "Market hours check passed. Safe to deploy."
+
+  approve:
+    name: Manual Approval Gate
+    needs: market-hours-guard
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Confirm deployment
+        run: |
+          if [ "${{ inputs.confirm_off_hours }}" != "true" ]; then
+            echo "::error::You must confirm that this deploy is outside market hours."
+            exit 1
+          fi
+          echo "Deployment to '${{ inputs.environment }}' approved."
+
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    needs: approve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag build with commit SHA
+        id: meta
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy (placeholder)
+        run: |
+          echo "Deploying algo-trading:${{ steps.meta.outputs.sha_short }} to ${{ inputs.environment }}"
+          echo "Full SHA: ${{ steps.meta.outputs.sha }}"
+          # Actual deployment steps will be added when AWS infrastructure is provisioned.
+          # Example:
+          #   - Pull image from ECR
+          #   - Update ECS task definition
+          #   - Deploy new task revision
+          #   - Wait for health check
