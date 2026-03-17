@@ -77,6 +77,11 @@ class EventType(StrEnum):
     SYSTEM_STOPPED = "SystemStopped"
     EOD_REPORT_READY = "EODReportReady"
 
+    # Watchdog
+    WATCHDOG_ALERT = "WatchdogAlert"
+    WATCHDOG_EMERGENCY_CLOSE = "WatchdogEmergencyClose"
+    WATCHDOG_ENGINE_RECOVERED = "WatchdogEngineRecovered"
+
 
 # ---------------------------------------------------------------------------
 # Market Data Models

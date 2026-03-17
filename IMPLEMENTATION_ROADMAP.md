@@ -381,15 +381,15 @@
 
 #### Epic 5.3 — Watchdog Service
 
-- [ ] Implement watchdog as standalone Python module (deployable later as AWS Lambda or separate container)
-- [ ] Watchdog pings trading engine health endpoint every 1 minute during market hours
-- [ ] After 3 consecutive failures: send SMS + push emergency alert via notification service
-- [ ] After 3 consecutive failures: optionally call Alpaca API directly to cancel orders and close positions
-- [ ] After 3 consecutive failures: optionally trigger container restart (Docker) or EC2 auto-restart (AWS)
-- [ ] Watchdog uses its own Alpaca API key (separate from trading engine)
-- [ ] Add watchdog to Docker Compose for local testing
-- [ ] Write unit tests: health check logic, failure counting, alert thresholds
-- [ ] Integration test: simulate engine failure in Docker Compose, verify watchdog detects and alerts
+- [x] Implement watchdog as standalone Python module (deployable later as AWS Lambda or separate container)
+- [x] Watchdog pings trading engine health endpoint every 1 minute during market hours
+- [x] After 3 consecutive failures: send SMS + push emergency alert via notification service
+- [x] After 3 consecutive failures: optionally call Alpaca API directly to cancel orders and close positions
+- [x] After 3 consecutive failures: optionally trigger container restart (Docker) or EC2 auto-restart (AWS)
+- [x] Watchdog uses its own Alpaca API key (separate from trading engine)
+- [x] Add watchdog to Docker Compose for local testing
+- [x] Write unit tests: health check logic, failure counting, alert thresholds
+- [x] Integration test: simulate engine failure in Docker Compose, verify watchdog detects and alerts
 
 #### Epic 5.4 — CI/CD Pipeline (GitHub Actions — Free)
 

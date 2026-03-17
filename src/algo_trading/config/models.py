@@ -354,6 +354,28 @@ class SecretsConfig(BaseModel):
     )
 
 
+class WatchdogConfig(BaseModel):
+    """Watchdog service settings."""
+
+    enabled: bool = False
+    # URL of the trading engine health endpoint
+    health_check_url: str = "http://trading-engine:8000/health/ready"
+    # Health check interval in seconds (during market hours)
+    check_interval_seconds: int = Field(default=60, ge=10, le=600)
+    # Number of consecutive failures before triggering emergency actions
+    failure_threshold: int = Field(default=3, ge=1, le=10)
+    # Request timeout for health checks (seconds)
+    request_timeout_seconds: int = Field(default=10, ge=1, le=30)
+    # Emergency close: call Alpaca API directly to cancel orders and close positions
+    emergency_close_enabled: bool = False
+    # Container restart: trigger Docker restart or EC2 auto-restart
+    container_restart_enabled: bool = False
+    # Docker container name to restart (if container_restart_enabled)
+    docker_container_name: str = "algo-trading-engine"
+    # Also check outside market hours (useful for testing)
+    check_outside_market_hours: bool = False
+
+
 class EODReportConfig(BaseModel):
     """End-of-day report settings."""
 
@@ -397,6 +419,7 @@ class Settings(BaseModel):
     notifications: NotificationsConfig = Field(default_factory=NotificationsConfig)
     secrets: SecretsConfig = Field(default_factory=SecretsConfig)
     eod_report: EODReportConfig = Field(default_factory=EODReportConfig)
+    watchdog: WatchdogConfig = Field(default_factory=WatchdogConfig)
 
     @model_validator(mode="after")
     def live_safety_checks(self) -> Settings:

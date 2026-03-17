@@ -51,6 +51,29 @@ services:
     networks:
       - algo-net
 
+  watchdog:
+    <<: *service-defaults
+    container_name: algo-watchdog
+    entrypoint: ["python", "-m", "algo_trading.watchdog"]
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      WATCHDOG_HEALTH_CHECK_URL: "http://trading-engine:8000/health/ready"
+    depends_on:
+      trading-engine:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # No ports needed — watchdog only makes outbound requests
+    healthcheck:
+      test: ["CMD", "python", "-c", "print('ok')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   postgres:
     image: postgres:16-alpine
     container_name: algo-postgres

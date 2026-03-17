@@ -227,6 +227,26 @@ secrets:
       api_key: "ALPACA_WATCHDOG_API_KEY"
       api_secret: "ALPACA_WATCHDOG_API_SECRET"
 
+# --- Watchdog ---
+watchdog:
+  enabled: false
+  # URL of the trading engine health endpoint
+  health_check_url: "http://trading-engine:8000/health/ready"
+  # Health check interval in seconds (during market hours)
+  check_interval_seconds: 60
+  # Consecutive failures before triggering emergency actions
+  failure_threshold: 3
+  # Request timeout for health checks (seconds)
+  request_timeout_seconds: 10
+  # Call Alpaca API directly to cancel orders and close positions on failure
+  emergency_close_enabled: false
+  # Trigger Docker container restart on failure
+  container_restart_enabled: false
+  # Docker container name to restart
+  docker_container_name: "algo-trading-engine"
+  # Also check outside market hours (useful for testing)
+  check_outside_market_hours: false
+
 # --- End-of-Day Report ---
 eod_report:
   enabled: false
