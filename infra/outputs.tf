@@ -1,0 +1,34 @@
+output "vpc_id" {
+  description = "ID of the VPC"
+  value       = module.vpc.vpc_id
+}
+
+output "alb_dns_name" {
+  description = "DNS name of the Application Load Balancer"
+  value       = module.load_balancer.alb_dns_name
+}
+
+output "rds_endpoint" {
+  description = "Endpoint of the RDS PostgreSQL instance"
+  value       = module.database.endpoint
+}
+
+output "redis_endpoint" {
+  description = "Endpoint of the ElastiCache Redis cluster"
+  value       = module.cache.endpoint
+}
+
+output "ec2_instance_id" {
+  description = "ID of the trading engine EC2 instance"
+  value       = module.compute.instance_id
+}
+
+output "s3_bucket_name" {
+  description = "Name of the S3 bucket for logs and backups"
+  value       = module.s3.bucket_name
+}
+
+output "watchdog_function_name" {
+  description = "Name of the watchdog Lambda function"
+  value       = module.lambda.function_name
+}
