@@ -11,7 +11,9 @@ from decimal import Decimal
 
 from algo_trading.logging import get_logger
 from algo_trading.metrics.instruments import (
+    DAILY_LOSS_RATIO,
     ERROR_COUNT,
+    KILL_SWITCH_ACTIVE,
     LATENCY_DATA_TO_SIGNAL,
     LATENCY_ORDER_TO_FILL,
     LATENCY_SIGNAL_TO_ORDER,
@@ -21,6 +23,8 @@ from algo_trading.metrics.instruments import (
     PNL_UNREALIZED,
     POSITIONS_ACTIVE,
     POSITIONS_TOTAL_EXPOSURE,
+    RISK_BREACHES,
+    RISK_CHECK_RESULTS,
 )
 from algo_trading.order.manager import OrderManager
 from algo_trading.shared.models import Event, EventType
@@ -147,6 +151,43 @@ class MetricsCollector:
         PNL_DAILY_TOTAL.set(float(total_realized + total_unrealized))
         POSITIONS_ACTIVE.set(active_count)
         POSITIONS_TOTAL_EXPOSURE.set(float(total_exposure))
+
+    def record_risk_decision(self, event: Event) -> None:
+        """Update risk check metrics from a risk decision event.
+
+        Expects event.payload to contain 'checks' (list of dicts with
+        'name' and 'status' keys) and 'approved' (bool).
+        """
+        raw_checks = event.payload.get("checks", [])
+        if not isinstance(raw_checks, list):
+            return
+        for check in raw_checks:
+            if not isinstance(check, dict):
+                continue
+            name = str(check.get("name", "unknown"))
+            status = str(check.get("status", "unknown"))
+            RISK_CHECK_RESULTS.labels(check=name, status=status).inc()
+            if status == "FAILED":
+                RISK_BREACHES.labels(check=name).inc()
+
+    def update_kill_switch(self, is_active: bool) -> None:
+        """Set the kill switch gauge."""
+        KILL_SWITCH_ACTIVE.set(1 if is_active else 0)
+
+    def update_daily_loss_ratio(self, daily_pnl: Decimal, max_daily_loss: Decimal) -> None:
+        """Update the daily loss ratio gauge.
+
+        A ratio of 1.0 means the daily loss exactly equals the limit.
+        Values > 1.0 mean the limit has been breached.
+        """
+        if max_daily_loss <= 0:
+            DAILY_LOSS_RATIO.set(0)
+            return
+        # daily_pnl is negative for losses; ratio = abs(loss) / limit
+        if daily_pnl >= 0:
+            DAILY_LOSS_RATIO.set(0)
+        else:
+            DAILY_LOSS_RATIO.set(float((-daily_pnl) / max_daily_loss))
 
     def cleanup_signal(self, signal_id: str) -> None:
         """Remove tracked signal timestamp after order is processed."""

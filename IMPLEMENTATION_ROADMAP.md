@@ -427,9 +427,9 @@
 
 #### Epic 5.5a — Monitoring & Alerting (Local)
 
-- [ ] Verify Prometheus + Grafana dashboards work against Docker Compose stack
-- [ ] Set up Grafana Loki for centralized log aggregation in Docker Compose
-- [ ] Create alerting rules in Grafana: error rate, latency, risk breaches
+- [x] Verify Prometheus + Grafana dashboards work against Docker Compose stack
+- [x] Set up Grafana Loki for centralized log aggregation in Docker Compose
+- [x] Create alerting rules in Grafana: error rate, latency, risk breaches
 
 ---
 

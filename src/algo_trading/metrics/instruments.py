@@ -105,3 +105,29 @@ POSITIONS_TOTAL_EXPOSURE = Gauge(
     "algo_positions_total_exposure_dollars",
     "Total portfolio exposure in dollars (sum of abs(qty * price) across positions)",
 )
+
+# ---------------------------------------------------------------------------
+# Risk metrics
+# ---------------------------------------------------------------------------
+
+RISK_CHECK_RESULTS = Counter(
+    "algo_risk_checks_total",
+    "Total risk check evaluations by check name and outcome",
+    ["check", "status"],
+)
+
+RISK_BREACHES = Counter(
+    "algo_risk_breaches_total",
+    "Total risk check failures (breaches) by check name",
+    ["check"],
+)
+
+KILL_SWITCH_ACTIVE = Gauge(
+    "algo_kill_switch_active",
+    "Whether the kill switch is currently active (1=active, 0=inactive)",
+)
+
+DAILY_LOSS_RATIO = Gauge(
+    "algo_daily_loss_ratio",
+    "Current daily loss as a ratio of the configured max daily loss limit (0.0 to 1.0+)",
+)

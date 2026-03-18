@@ -14,7 +14,7 @@ groups:
             relativeTimeRange:
               from: 300
               to: 0
-            datasourceUid: PBFA97CFB590B2093
+            datasourceUid: algo-prometheus
             model:
               expr: "histogram_quantile(0.99, rate(algo_latency_data_to_signal_seconds_bucket[5m]))"
               refId: A
@@ -59,7 +59,7 @@ groups:
             relativeTimeRange:
               from: 300
               to: 0
-            datasourceUid: PBFA97CFB590B2093
+            datasourceUid: algo-prometheus
             model:
               expr: "histogram_quantile(0.99, rate(algo_latency_signal_to_order_seconds_bucket[5m]))"
               refId: A
@@ -104,7 +104,7 @@ groups:
             relativeTimeRange:
               from: 300
               to: 0
-            datasourceUid: PBFA97CFB590B2093
+            datasourceUid: algo-prometheus
             model:
               expr: "sum(rate(algo_errors_total[5m])) * 60"
               refId: A
@@ -149,7 +149,7 @@ groups:
             relativeTimeRange:
               from: 300
               to: 0
-            datasourceUid: PBFA97CFB590B2093
+            datasourceUid: algo-prometheus
             model:
               expr: "up{job=\"trading-engine\"}"
               refId: A
@@ -194,7 +194,7 @@ groups:
             relativeTimeRange:
               from: 300
               to: 0
-            datasourceUid: PBFA97CFB590B2093
+            datasourceUid: algo-prometheus
             model:
               expr: "rate(algo_orders_total{status=\"rejected\"}[5m]) / (rate(algo_orders_total{status=\"submitted\"}[5m]) > 0)"
               refId: A
@@ -230,3 +230,187 @@ groups:
         labels:
           severity: warning
           component: orders
+
+      # ---------------------------------------------------------------
+      # Risk Breach Alerts
+      # ---------------------------------------------------------------
+
+      - uid: kill-switch-activated
+        title: "Kill Switch Activated"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: algo-prometheus
+            model:
+              expr: "algo_kill_switch_active"
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 0s
+        annotations:
+          summary: "Kill switch has been activated"
+          description: "The trading kill switch is active. All new orders are blocked and positions should be closed. Manual intervention required to reset."
+        labels:
+          severity: critical
+          component: risk
+
+      - uid: daily-loss-warning
+        title: "Daily Loss Approaching Limit"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: algo-prometheus
+            model:
+              expr: "algo_daily_loss_ratio"
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.8]
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          summary: "Daily loss has reached 80% of the configured limit"
+          description: "The daily loss ratio is {{ $values.B }} (1.0 = limit reached). Consider reducing position sizes or reviewing active strategies."
+        labels:
+          severity: warning
+          component: risk
+
+      - uid: daily-loss-breached
+        title: "Daily Loss Limit Breached"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: algo-prometheus
+            model:
+              expr: "algo_daily_loss_ratio"
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [1.0]
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 0s
+        annotations:
+          summary: "Daily loss limit has been breached"
+          description: "Daily loss has exceeded the configured max daily loss limit (ratio: {{ $values.B }}). The kill switch should activate automatically."
+        labels:
+          severity: critical
+          component: risk
+
+      - uid: high-risk-check-failure-rate
+        title: "High Risk Check Failure Rate"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: algo-prometheus
+            model:
+              expr: "sum(rate(algo_risk_breaches_total[5m])) * 60"
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [10]
+              refId: C
+        noDataState: OK
+        execErrState: Alerting
+        for: 3m
+        annotations:
+          summary: "Risk check failures exceed 10/minute"
+          description: "More than 10 risk check failures per minute for 3 minutes. This may indicate a misconfigured strategy or rapidly deteriorating market conditions. Current rate: {{ $values.B }}/min"
+        labels:
+          severity: warning
+          component: risk
