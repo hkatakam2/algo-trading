@@ -34,7 +34,7 @@ resource "aws_instance" "trading_engine" {
 
   root_block_device {
     volume_type           = "gp3"
-    volume_size           = 50
+    volume_size           = var.volume_size
     encrypted             = true
     delete_on_termination = true
   }
@@ -44,7 +44,7 @@ resource "aws_instance" "trading_engine" {
     http_tokens   = "required" # IMDSv2 only
   }
 
-  monitoring = true
+  monitoring = var.detailed_monitoring
 
   user_data = base64encode(<<-EOF
     #!/bin/bash

@@ -28,3 +28,15 @@ variable "key_pair_name" {
   type        = string
   default     = ""
 }
+
+variable "volume_size" {
+  description = "Root EBS volume size in GB"
+  type        = number
+  default     = 50
+}
+
+variable "detailed_monitoring" {
+  description = "Whether to enable detailed CloudWatch monitoring"
+  type        = bool
+  default     = true
+}

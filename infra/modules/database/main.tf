@@ -30,17 +30,17 @@ resource "aws_db_instance" "postgres" {
   # Password managed via AWS Secrets Manager — set manually after first apply
   manage_master_user_password = true
 
-  allocated_storage     = 50
-  max_allocated_storage = 200
+  allocated_storage     = var.allocated_storage
+  max_allocated_storage = var.max_allocated_storage
   storage_type          = "gp3"
   storage_encrypted     = true
 
-  multi_az               = true
+  multi_az               = var.multi_az
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [var.security_group_id]
   publicly_accessible    = false
 
-  backup_retention_period = 14
+  backup_retention_period = var.backup_retention_period
   backup_window           = "03:00-04:00"
   maintenance_window      = "sun:04:30-sun:05:30"
 
@@ -48,7 +48,7 @@ resource "aws_db_instance" "postgres" {
   skip_final_snapshot       = false
   final_snapshot_identifier = "${var.name_prefix}-postgres-final"
 
-  performance_insights_enabled = true
+  performance_insights_enabled = var.performance_insights_enabled
 
   tags = {
     Name = "${var.name_prefix}-postgres"

@@ -27,3 +27,33 @@ variable "db_username" {
   description = "Master username"
   type        = string
 }
+
+variable "multi_az" {
+  description = "Whether to enable Multi-AZ deployment"
+  type        = bool
+  default     = true
+}
+
+variable "performance_insights_enabled" {
+  description = "Whether to enable Performance Insights"
+  type        = bool
+  default     = true
+}
+
+variable "allocated_storage" {
+  description = "Initial allocated storage (GB)"
+  type        = number
+  default     = 50
+}
+
+variable "max_allocated_storage" {
+  description = "Maximum allocated storage for auto-scaling (GB)"
+  type        = number
+  default     = 200
+}
+
+variable "backup_retention_period" {
+  description = "Number of days to retain backups"
+  type        = number
+  default     = 14
+}
