@@ -50,6 +50,16 @@ resource "aws_instance" "trading_engine" {
     #!/bin/bash
     set -euo pipefail
 
+    # --- SSH Hardening: disable password auth, enforce key-based only ---
+    sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+    sed -i 's/^#\?ChallengeResponseAuthentication.*/ChallengeResponseAuthentication no/' /etc/ssh/sshd_config
+    sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+    sed -i 's/^#\?PubkeyAuthentication.*/PubkeyAuthentication yes/' /etc/ssh/sshd_config
+    # Disable empty passwords and GSSAPI for tighter security
+    sed -i 's/^#\?PermitEmptyPasswords.*/PermitEmptyPasswords no/' /etc/ssh/sshd_config
+    sed -i 's/^#\?GSSAPIAuthentication.*/GSSAPIAuthentication no/' /etc/ssh/sshd_config
+    systemctl restart sshd
+
     # Install Docker
     dnf update -y
     dnf install -y docker
