@@ -171,3 +171,98 @@ class KillSwitchActivationResponse(APIModel):
 class KillSwitchResetResponse(APIModel):
     already_inactive: bool
     status: KillSwitchStatusResponse
+
+
+# ---------------------------------------------------------------------------
+# Chart / Visualization Models
+# ---------------------------------------------------------------------------
+
+
+class ChartModel(BaseModel):
+    """Base model for chart payloads — uses float for TradingView compatibility."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+
+class CandlestickPoint(ChartModel):
+    time: int  # Unix timestamp (seconds)
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: int
+
+
+class SignalMarker(ChartModel):
+    time: int
+    position: str  # "aboveBar" or "belowBar"
+    color: str
+    shape: str  # "arrowUp", "arrowDown", "circle"
+    text: str
+    signal_type: str
+    signal_id: str
+    reason: str
+    metadata: dict[str, object] = Field(default_factory=dict)
+    stop_loss: float | None = None
+    take_profit: float | None = None
+
+
+class ExecutionMarker(ChartModel):
+    time: int
+    price: float
+    intended_price: float | None = None
+    slippage: float | None = None
+    side: str
+    quantity: float
+    signal_id: str | None = None
+    order_id: str
+
+
+class PriceLine(ChartModel):
+    price: float
+    start_time: int
+    end_time: int | None = None
+    line_type: str  # "stop_loss" or "take_profit"
+    signal_id: str
+
+
+class TradeLifecycleEvent(ChartModel):
+    timestamp: int
+    event_type: str
+    details: dict[str, object] = Field(default_factory=dict)
+
+
+class TradeLifecycle(ChartModel):
+    trade_id: str
+    symbol: str
+    strategy_id: str
+    direction: str  # "LONG" or "SHORT"
+    entry_time: int | None = None
+    entry_price: float | None = None
+    exit_time: int | None = None
+    exit_price: float | None = None
+    quantity: float | None = None
+    pnl: float | None = None
+    slippage_entry: float | None = None
+    slippage_exit: float | None = None
+    stop_loss: float | None = None
+    take_profit: float | None = None
+    signal_reason: str = ""
+    risk_approved: bool | None = None
+    risk_reason: str = ""
+    events: list[TradeLifecycleEvent] = Field(default_factory=list)
+
+
+class ChartDataResponse(ChartModel):
+    candles: list[CandlestickPoint]
+    signals: list[SignalMarker]
+    executions: list[ExecutionMarker]
+    price_lines: list[PriceLine]
+
+
+class SymbolListResponse(ChartModel):
+    symbols: list[str]
+
+
+class StrategyListResponse(ChartModel):
+    strategies: list[str]

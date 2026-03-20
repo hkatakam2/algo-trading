@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trade Visualization</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --surface2: #0f3460;
+    --text: #e0e0e0;
+    --text-dim: #8a8a9a;
+    --green: #26a69a;
+    --red: #ef5350;
+    --orange: #ffa726;
+    --blue: #42a5f5;
+    --border: #2a2a4a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace; background: var(--bg); color: var(--text); }
+
+  /* Header */
+  .header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .header label { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+  .header select, .header input[type="date"], .header input[type="text"] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
+    padding: 6px 10px; font-size: 13px; outline: none;
+  }
+  .header select:focus, .header input:focus { border-color: var(--blue); }
+  .ctrl-group { display: flex; flex-direction: column; gap: 2px; }
+  .btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 16px; cursor: pointer; font-size: 13px; }
+  .btn:hover { background: var(--blue); border-color: var(--blue); }
+  .btn-primary { background: var(--blue); border-color: var(--blue); }
+  .status { font-size: 12px; color: var(--text-dim); margin-left: auto; }
+
+  /* Chart */
+  #chart-container { width: 100%; height: 500px; background: var(--bg); }
+
+  /* Legend overlay */
+  .legend { position: absolute; top: 60px; left: 20px; z-index: 10; background: rgba(22,33,62,0.9); padding: 8px 12px; border-radius: 4px; font-size: 12px; pointer-events: none; }
+  .legend-row { display: flex; gap: 16px; }
+  .legend-item { display: flex; align-items: center; gap: 4px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* Tooltip */
+  .tooltip {
+    display: none; position: fixed; z-index: 1000; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 14px; font-size: 12px; max-width: 350px; pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+  .tooltip-title { font-weight: 600; margin-bottom: 4px; }
+  .tooltip-row { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; }
+  .tooltip-label { color: var(--text-dim); }
+  .tooltip-value { text-align: right; }
+  .positive { color: var(--green); }
+  .negative { color: var(--red); }
+
+  /* Trade table */
+  .table-section { padding: 16px; }
+  .table-section h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); margin-bottom: 10px; }
+  .trade-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .trade-table th { text-align: left; padding: 8px 10px; background: var(--surface); border-bottom: 2px solid var(--border); color: var(--text-dim); font-weight: 500; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; position: sticky; top: 0; }
+  .trade-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
+  .trade-table tr:hover { background: var(--surface); cursor: pointer; }
+  .trade-table tr.selected { background: var(--surface2); }
+  .tag { display: inline-block; padding: 2px 6px; border-radius: 3px; font-size: 11px; font-weight: 600; }
+  .tag-long { background: rgba(38,166,154,0.2); color: var(--green); }
+  .tag-short { background: rgba(239,83,80,0.2); color: var(--red); }
+  .tag-approved { background: rgba(38,166,154,0.15); color: var(--green); }
+  .tag-rejected { background: rgba(239,83,80,0.15); color: var(--red); }
+
+  /* Timeline */
+  .timeline-cell { font-size: 11px; }
+  .timeline-event { display: flex; align-items: center; gap: 4px; padding: 1px 0; }
+  .timeline-event .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+  /* Empty state */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-dim); }
+  .empty-state h3 { font-size: 16px; margin-bottom: 8px; color: var(--text); }
+
+  /* Auth modal */
+  .auth-bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--surface2); border-bottom: 1px solid var(--border); font-size: 12px; }
+  .auth-bar input { width: 300px; }
+  .auth-status { color: var(--green); }
+  .auth-error { color: var(--red); }
+
+  /* Scrollable table container */
+  .table-scroll { max-height: 400px; overflow-y: auto; }
+</style>
+</head>
+<body>
+
+<!-- Auth bar -->
+<div class="auth-bar">
+  <label>API Token:</label>
+  <input type="text" id="token-input" placeholder="Paste your JWT access token" />
+  <button class="btn" onclick="saveToken()">Save</button>
+  <span id="auth-status"></span>
+</div>
+
+<!-- Controls -->
+<div class="header">
+  <div class="ctrl-group">
+    <label>Symbol</label>
+    <select id="symbol-select"><option value="">Loading...</option></select>
+  </div>
+  <div class="ctrl-group">
+    <label>Start</label>
+    <input type="date" id="start-date" />
+  </div>
+  <div class="ctrl-group">
+    <label>End</label>
+    <input type="date" id="end-date" />
+  </div>
+  <div class="ctrl-group">
+    <label>Strategy</label>
+    <select id="strategy-select"><option value="">All</option></select>
+  </div>
+  <button class="btn btn-primary" onclick="loadChart()">Load Chart</button>
+  <span class="status" id="status-text"></span>
+</div>
+
+<!-- Chart -->
+<div style="position: relative;">
+  <div class="legend">
+    <div class="legend-row">
+      <div class="legend-item"><div class="legend-dot" style="background: var(--green);"></div>Entry Long</div>
+      <div class="legend-item"><div class="legend-dot" style="background: var(--red);"></div>Entry Short</div>
+      <div class="legend-item"><div class="legend-dot" style="background: var(--orange);"></div>Exit</div>
+      <div class="legend-item"><div class="legend-dot" style="background: var(--blue);"></div>Scale In/Out</div>
+      <div class="legend-item"><div class="legend-dot" style="background: #ab47bc;"></div>Fill</div>
+    </div>
+  </div>
+  <div id="chart-container"></div>
+</div>
+
+<!-- Tooltip -->
+<div class="tooltip" id="tooltip"></div>
+
+<!-- Trade lifecycle table -->
+<div class="table-section">
+  <h2>Trade Lifecycle Log</h2>
+  <div class="table-scroll">
+    <table class="trade-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Symbol</th>
+          <th>Direction</th>
+          <th>Strategy</th>
+          <th>Signal Reason</th>
+          <th>Risk</th>
+          <th>Entry</th>
+          <th>Exit</th>
+          <th>Qty</th>
+          <th>P&L</th>
+          <th>Slippage</th>
+          <th>SL / TP</th>
+          <th>Events</th>
+        </tr>
+      </thead>
+      <tbody id="trade-body">
+        <tr><td colspan="13" class="empty-state"><h3>No data loaded</h3>Select a symbol and date range, then click Load Chart</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let chart = null;
+let candleSeries = null;
+let volumeSeries = null;
+let currentData = null;
+
+const API_BASE = window.location.origin;
+
+// ── Auth ──
+function getToken() { return sessionStorage.getItem('algo_token') || ''; }
+function saveToken() {
+  const token = document.getElementById('token-input').value.trim();
+  if (!token) return;
+  sessionStorage.setItem('algo_token', token);
+  document.getElementById('auth-status').textContent = 'Token saved';
+  document.getElementById('auth-status').className = 'auth-status';
+  document.getElementById('token-input').value = '';
+  loadDropdowns();
+}
+
+function authHeaders() {
+  return { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' };
+}
+
+async function apiFetch(path) {
+  const resp = await fetch(API_BASE + path, { headers: authHeaders() });
+  if (resp.status === 401) {
+    document.getElementById('auth-status').textContent = 'Invalid or expired token';
+    document.getElementById('auth-status').className = 'auth-error';
+    throw new Error('Unauthorized');
+  }
+  if (!resp.ok) throw new Error(`API error: ${resp.status}`);
+  return resp.json();
+}
+
+// ── Init ──
+window.addEventListener('DOMContentLoaded', () => {
+  // Default dates: last 5 trading days
+  const today = new Date();
+  const fiveDaysAgo = new Date(today);
+  fiveDaysAgo.setDate(today.getDate() - 5);
+  document.getElementById('start-date').value = fiveDaysAgo.toISOString().slice(0, 10);
+  document.getElementById('end-date').value = today.toISOString().slice(0, 10);
+
+  initChart();
+  if (getToken()) loadDropdowns();
+});
+
+function initChart() {
+  const container = document.getElementById('chart-container');
+  chart = LightweightCharts.createChart(container, {
+    layout: { background: { type: 'solid', color: '#1a1a2e' }, textColor: '#e0e0e0' },
+    grid: { vertLines: { color: '#2a2a4a' }, horzLines: { color: '#2a2a4a' } },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    rightPriceScale: { borderColor: '#2a2a4a' },
+    timeScale: { borderColor: '#2a2a4a', timeVisible: true, secondsVisible: false },
+    width: container.clientWidth,
+    height: 500,
+  });
+
+  candleSeries = chart.addCandlestickSeries({
+    upColor: '#26a69a', downColor: '#ef5350',
+    borderUpColor: '#26a69a', borderDownColor: '#ef5350',
+    wickUpColor: '#26a69a', wickDownColor: '#ef5350',
+  });
+
+  volumeSeries = chart.addHistogramSeries({
+    priceFormat: { type: 'volume' },
+    priceScaleId: 'volume',
+  });
+  chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+
+  window.addEventListener('resize', () => {
+    chart.applyOptions({ width: container.clientWidth });
+  });
+}
+
+async function loadDropdowns() {
+  const start = document.getElementById('start-date').value;
+  const end = document.getElementById('end-date').value;
+  try {
+    const [symbols, strategies] = await Promise.all([
+      apiFetch(`/chart/symbols?start=${start}&end=${end}`),
+      apiFetch('/chart/strategies'),
+    ]);
+    const symSelect = document.getElementById('symbol-select');
+    symSelect.innerHTML = symbols.symbols.map(s => `<option value="${s}">${s}</option>`).join('');
+
+    const stratSelect = document.getElementById('strategy-select');
+    stratSelect.innerHTML = '<option value="">All</option>' +
+      strategies.strategies.map(s => `<option value="${s}">${s}</option>`).join('');
+  } catch (e) {
+    setStatus('Failed to load symbols: ' + e.message);
+  }
+}
+
+function setStatus(msg) { document.getElementById('status-text').textContent = msg; }
+
+// ── Load Chart ──
+async function loadChart() {
+  const symbol = document.getElementById('symbol-select').value;
+  const start = document.getElementById('start-date').value;
+  const end = document.getElementById('end-date').value;
+  const strategyId = document.getElementById('strategy-select').value;
+
+  if (!symbol || !start || !end) { setStatus('Select symbol and dates'); return; }
+
+  setStatus('Loading...');
+  try {
+    const [chartData, lifecycle] = await Promise.all([
+      apiFetch(`/chart/data?symbol=${symbol}&start=${start}&end=${end}&strategy_id=${strategyId}`),
+      apiFetch(`/chart/lifecycle?symbol=${symbol}&start=${start}&end=${end}&strategy_id=${strategyId}`),
+    ]);
+
+    currentData = { chartData, lifecycle };
+    renderChart(chartData);
+    renderTradeTable(lifecycle);
+    setStatus(`${chartData.candles.length} candles, ${chartData.signals.length} signals, ${chartData.executions.length} fills`);
+  } catch (e) {
+    setStatus('Error: ' + e.message);
+  }
+}
+
+function renderChart(data) {
+  // Candles
+  candleSeries.setData(data.candles.map(c => ({
+    time: c.time, open: c.open, high: c.high, low: c.low, close: c.close,
+  })));
+
+  // Volume
+  volumeSeries.setData(data.candles.map(c => ({
+    time: c.time,
+    value: c.volume,
+    color: c.close >= c.open ? 'rgba(38,166,154,0.3)' : 'rgba(239,83,80,0.3)',
+  })));
+
+  // Build markers array — signals + executions, sorted by time
+  const markers = [];
+
+  // Signal markers
+  data.signals.forEach(s => {
+    markers.push({
+      time: s.time,
+      position: s.position,
+      color: s.color,
+      shape: s.shape,
+      text: s.text + (s.reason ? ': ' + truncate(s.reason, 30) : ''),
+      id: s.signal_id,
+      _type: 'signal',
+      _data: s,
+    });
+  });
+
+  // Execution markers (fills) — show as diamonds
+  data.executions.forEach(ex => {
+    const isBuy = ex.side.toUpperCase() === 'BUY';
+    markers.push({
+      time: ex.time,
+      position: isBuy ? 'belowBar' : 'aboveBar',
+      color: '#ab47bc',
+      shape: isBuy ? 'arrowUp' : 'arrowDown',
+      text: `FILL @${ex.price.toFixed(2)}` + (ex.slippage ? ` (slip: ${ex.slippage > 0 ? '+' : ''}${ex.slippage.toFixed(4)})` : ''),
+      id: ex.order_id,
+      _type: 'execution',
+      _data: ex,
+    });
+  });
+
+  // Sort markers by time (required by lightweight-charts)
+  markers.sort((a, b) => a.time - b.time);
+  candleSeries.setMarkers(markers);
+
+  // Price lines for stop-loss and take-profit
+  // Remove existing price lines first
+  if (window._priceLines) {
+    window._priceLines.forEach(l => candleSeries.removePriceLine(l));
+  }
+  window._priceLines = [];
+
+  data.price_lines.forEach(pl => {
+    const line = candleSeries.createPriceLine({
+      price: pl.price,
+      color: pl.line_type === 'stop_loss' ? '#ef5350' : '#26a69a',
+      lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dashed,
+      axisLabelVisible: true,
+      title: pl.line_type === 'stop_loss' ? 'SL' : 'TP',
+    });
+    window._priceLines.push(line);
+  });
+
+  chart.timeScale().fitContent();
+}
+
+function truncate(s, n) { return s.length > n ? s.slice(0, n) + '...' : s; }
+
+function formatTime(ts) {
+  if (!ts) return '-';
+  const d = new Date(ts * 1000);
+  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function renderTradeTable(lifecycle) {
+  const tbody = document.getElementById('trade-body');
+  if (!lifecycle || lifecycle.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="13" class="empty-state"><h3>No trades found</h3>No signals were generated in this date range</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = lifecycle.map((t, i) => {
+    const dirClass = t.direction === 'LONG' ? 'tag-long' : 'tag-short';
+    const riskClass = t.risk_approved === true ? 'tag-approved' : t.risk_approved === false ? 'tag-rejected' : '';
+    const riskText = t.risk_approved === true ? 'PASS' : t.risk_approved === false ? 'FAIL' : '-';
+    const pnlClass = t.pnl > 0 ? 'positive' : t.pnl < 0 ? 'negative' : '';
+    const pnlText = t.pnl !== null ? (t.pnl >= 0 ? '+' : '') + t.pnl.toFixed(2) : '-';
+    const slipText = t.slippage_entry !== null ? t.slippage_entry.toFixed(4) : '-';
+
+    const slTp = [];
+    if (t.stop_loss !== null) slTp.push('SL: ' + t.stop_loss.toFixed(2));
+    if (t.take_profit !== null) slTp.push('TP: ' + t.take_profit.toFixed(2));
+
+    const eventsHtml = t.events.map(ev => {
+      let dotColor = '#9e9e9e';
+      if (ev.event_type === 'SIGNAL') dotColor = '#42a5f5';
+      else if (ev.event_type === 'RISK_CHECK') dotColor = ev.details.approved ? '#26a69a' : '#ef5350';
+      else if (ev.event_type === 'ORDER_SUBMITTED') dotColor = '#ffa726';
+      else if (ev.event_type === 'FILL') dotColor = '#ab47bc';
+      else if (ev.event_type === 'OrderRejected') dotColor = '#ef5350';
+
+      return `<div class="timeline-event"><div class="dot" style="background:${dotColor}"></div>${ev.event_type} ${formatTime(ev.timestamp)}</div>`;
+    }).join('');
+
+    return `<tr data-idx="${i}" onclick="highlightTrade(${i})">
+      <td>${formatTime(t.entry_time)}</td>
+      <td><strong>${t.symbol}</strong></td>
+      <td><span class="tag ${dirClass}">${t.direction}</span></td>
+      <td>${t.strategy_id}</td>
+      <td title="${t.signal_reason}">${truncate(t.signal_reason, 40)}</td>
+      <td><span class="tag ${riskClass}">${riskText}</span> ${t.risk_reason ? '<br><small>' + truncate(t.risk_reason, 30) + '</small>' : ''}</td>
+      <td>${t.entry_price !== null ? t.entry_price.toFixed(2) : '-'}</td>
+      <td>${t.exit_price !== null ? t.exit_price.toFixed(2) : '-'}</td>
+      <td>${t.quantity !== null ? t.quantity : '-'}</td>
+      <td class="${pnlClass}"><strong>${pnlText}</strong></td>
+      <td>${slipText}</td>
+      <td>${slTp.join(' / ') || '-'}</td>
+      <td class="timeline-cell">${eventsHtml}</td>
+    </tr>`;
+  }).join('');
+}
+
+function highlightTrade(idx) {
+  // Highlight row
+  document.querySelectorAll('.trade-table tr').forEach(r => r.classList.remove('selected'));
+  const row = document.querySelector(`tr[data-idx="${idx}"]`);
+  if (row) row.classList.add('selected');
+
+  // Scroll chart to trade time
+  const trade = currentData?.lifecycle?.[idx];
+  if (trade && trade.entry_time) {
+    chart.timeScale().scrollToPosition(-5, false);
+    // Use setVisibleRange to center on the trade
+    const start = trade.entry_time - 300; // 5 min before
+    const end = (trade.exit_time || trade.entry_time) + 300; // 5 min after
+    chart.timeScale().setVisibleRange({ from: start, to: end });
+  }
+}
+</script>
+</body>
+</html>

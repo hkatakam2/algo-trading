@@ -10,12 +10,12 @@ from fastapi.responses import JSONResponse
 from algo_trading.config import Settings
 from algo_trading.logging import get_logger
 
-from . import account, auth, kill_switch, mfa, orders, positions, system, trades, ws
+from . import account, auth, chart, kill_switch, mfa, orders, positions, system, trades, ws
 from .errors import register_exception_handlers
 from .rate_limit import RateLimiter
 from .security import MFAService, MFAUnavailableError, TokenService
 
-_EXEMPT_PATHS: set[str] = {"/health", "/health/ready", "/docs", "/openapi.json"}
+_EXEMPT_PATHS: set[str] = {"/health", "/health/ready", "/docs", "/openapi.json", "/chart/page"}
 logger = get_logger("API")
 
 
@@ -47,6 +47,7 @@ def register_api(app: FastAPI, settings: Settings) -> None:
     app.include_router(kill_switch.router)
     app.include_router(system.router)
     app.include_router(ws.router)
+    app.include_router(chart.router)
 
 
 def _register_rate_limiter(app: FastAPI, settings: Settings) -> None:

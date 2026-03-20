@@ -114,6 +114,43 @@ class EventStore(ABC):
         """
 
     @abstractmethod
+    async def replay_multi(
+        self,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        event_types: list[EventType] | None = None,
+        symbol: str | None = None,
+        strategy_id: str | None = None,
+        limit: int = 100000,
+    ) -> list[Event]:
+        """Query events matching any of the given event types.
+
+        Like :meth:`replay` but accepts multiple event types in a single
+        query, avoiding multiple round-trips to the database.
+
+        Parameters
+        ----------
+        start:
+            Inclusive lower bound on event timestamp.
+        end:
+            Exclusive upper bound on event timestamp.
+        event_types:
+            Filter by any of these event types.
+        symbol:
+            Filter by symbol (case-insensitive).
+        strategy_id:
+            Filter by strategy ID.
+        limit:
+            Maximum number of events to return.
+
+        Returns
+        -------
+        list[Event]
+            Events matching the query, ordered by timestamp ascending.
+        """
+
+    @abstractmethod
     async def count(
         self,
         *,

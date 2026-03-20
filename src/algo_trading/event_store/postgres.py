@@ -248,6 +248,60 @@ class PostgresEventStore(EventStore):
         rows = await self._pool.fetch(query, *params)
         return [self._row_to_event(row) for row in rows]
 
+    async def replay_multi(
+        self,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        event_types: list[EventType] | None = None,
+        symbol: str | None = None,
+        strategy_id: str | None = None,
+        limit: int = 100000,
+    ) -> list[Event]:
+        """Query events matching any of the given event types in one round-trip."""
+        if self._pool is None:
+            await self.start()
+
+        assert self._pool is not None
+
+        query = _REPLAY_BASE
+        params: list[Any] = []
+        param_idx = 0
+
+        if start is not None:
+            param_idx += 1
+            query += f" AND timestamp >= ${param_idx}"
+            params.append(start)
+
+        if end is not None:
+            param_idx += 1
+            query += f" AND timestamp < ${param_idx}"
+            params.append(end)
+
+        if event_types:
+            placeholders = ", ".join(f"${param_idx + i + 1}" for i in range(len(event_types)))
+            query += f" AND event_type IN ({placeholders})"
+            for et in event_types:
+                param_idx += 1
+                params.append(et.value)
+
+        if symbol is not None:
+            param_idx += 1
+            query += f" AND symbol = ${param_idx}"
+            params.append(symbol.upper())
+
+        if strategy_id is not None:
+            param_idx += 1
+            query += f" AND strategy_id = ${param_idx}"
+            params.append(strategy_id)
+
+        param_idx += 1
+        query += f" ORDER BY timestamp ASC LIMIT ${param_idx}"
+        params.append(limit)
+
+        rows = await self._pool.fetch(query, *params)
+        return [self._row_to_event(row) for row in rows]
+
     # ------------------------------------------------------------------
     # Count
     # ------------------------------------------------------------------
