@@ -39,8 +39,22 @@ RESTART_REQUIRED_SECTIONS: frozenset[str] = frozenset(
 # Module-level singleton
 _settings: Settings | None = None
 
-# Default config directory (relative to project root)
-_DEFAULT_CONFIG_DIR = Path(__file__).resolve().parent.parent.parent.parent / "config"
+
+# Default config directory — check ALGO_CONFIG_DIR env var, then /app/config
+# (Docker), then relative to project root (local dev).
+def _default_config_dir() -> Path:
+    env_dir = os.environ.get("ALGO_CONFIG_DIR")
+    if env_dir:
+        return Path(env_dir)
+    # Docker container layout: /app/config/
+    docker_path = Path("/app/config")
+    if docker_path.is_dir():
+        return docker_path
+    # Local development: relative to source tree
+    return Path(__file__).resolve().parent.parent.parent.parent / "config"
+
+
+_DEFAULT_CONFIG_DIR = _default_config_dir()
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:

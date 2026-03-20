@@ -32,6 +32,9 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 COPY src/ src/
 COPY config/ config/
 
+# Create logs directory writable by the algo user
+RUN mkdir -p /app/logs && chown algo:algo /app/logs
+
 USER algo
 
 EXPOSE 8000

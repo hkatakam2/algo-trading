@@ -128,6 +128,12 @@ mobile/dist/
 mobile/web-build/
 mobile/coverage/
 
+# Build artifacts
+*.zip
+
+# Generated docs
+docs/*.html
+
 # Temporary files
 *.tmp
 *.temp

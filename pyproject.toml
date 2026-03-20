@@ -40,6 +40,7 @@ dependencies = [
     # Utilities
     "python-dateutil>=2.9.0",
     "pytz>=2024.2",
+    "tzdata>=2024.2",
 ]
 
 [project.optional-dependencies]
