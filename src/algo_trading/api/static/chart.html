@@ -188,6 +188,32 @@ function saveToken() {
   document.getElementById('token-input').value = '';
   loadDropdowns();
 }
+async function autoLogin() {
+  // Accept token from URL param, or try auto-login via /chart/auto-token
+  const params = new URLSearchParams(window.location.search);
+  const urlToken = params.get('token');
+  if (urlToken) {
+    sessionStorage.setItem('algo_token', urlToken);
+    document.getElementById('auth-status').textContent = 'Token loaded from URL';
+    document.getElementById('auth-status').className = 'auth-status';
+    // Strip token from URL for security
+    window.history.replaceState({}, '', window.location.pathname);
+    return true;
+  }
+  if (getToken()) return true;
+  // Try auto-login endpoint
+  try {
+    const resp = await fetch(API_BASE + '/chart/auto-token', { method: 'POST' });
+    if (resp.ok) {
+      const data = await resp.json();
+      sessionStorage.setItem('algo_token', data.access_token);
+      document.getElementById('auth-status').textContent = 'Auto-authenticated';
+      document.getElementById('auth-status').className = 'auth-status';
+      return true;
+    }
+  } catch (_) { /* ignore */ }
+  return false;
+}
 
 function authHeaders() {
   return { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' };
@@ -205,7 +231,7 @@ async function apiFetch(path) {
 }
 
 // ── Init ──
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
   // Default dates: last 5 trading days
   const today = new Date();
   const fiveDaysAgo = new Date(today);
@@ -214,7 +240,19 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('end-date').value = today.toISOString().slice(0, 10);
 
   initChart();
-  if (getToken()) loadDropdowns();
+  const authenticated = await autoLogin();
+  if (authenticated) {
+    await loadDropdowns();
+    // Auto-load chart if symbol param is in URL or symbols are available
+    const params = new URLSearchParams(window.location.search);
+    const autoSymbol = params.get('symbol');
+    if (autoSymbol) {
+      document.getElementById('symbol-select').value = autoSymbol.toUpperCase();
+    }
+    if (params.get('autoload') !== null) {
+      await loadChart();
+    }
+  }
 });
 
 function initChart() {

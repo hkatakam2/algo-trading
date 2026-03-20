@@ -403,6 +403,29 @@ async def chart_page() -> HTMLResponse:
     return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
 
 
+@router.post("/chart/auto-token", include_in_schema=False)
+async def chart_auto_token(request: Request) -> dict[str, str]:
+    """Issue a short-lived token for the chart page (dev/paper only).
+
+    This avoids the manual login step for local development.
+    Only works when the environment is 'dev' or 'paper'.
+    """
+    from algo_trading.config import get_settings
+
+    from .security import TokenService
+
+    settings = get_settings()
+    if settings.env.value not in ("dev", "paper"):
+        raise HTTPException(status_code=403, detail="Auto-token only available in dev/paper")
+
+    token_service = cast(TokenService | None, getattr(request.app.state, "token_service", None))
+    if token_service is None:
+        token_service = TokenService(settings)
+
+    token, expires = token_service.create_access_token(subject="chart-viewer")
+    return {"access_token": token, "expires_at": expires.isoformat()}
+
+
 @router.get("/chart/symbols", response_model=SymbolListResponse)
 async def chart_symbols(
     request: Request,

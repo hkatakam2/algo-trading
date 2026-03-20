@@ -15,7 +15,14 @@ from .errors import register_exception_handlers
 from .rate_limit import RateLimiter
 from .security import MFAService, MFAUnavailableError, TokenService
 
-_EXEMPT_PATHS: set[str] = {"/health", "/health/ready", "/docs", "/openapi.json", "/chart/page"}
+_EXEMPT_PATHS: set[str] = {
+    "/health",
+    "/health/ready",
+    "/docs",
+    "/openapi.json",
+    "/chart/page",
+    "/chart/auto-token",
+}
 logger = get_logger("API")
 
 
