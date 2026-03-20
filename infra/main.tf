@@ -7,9 +7,8 @@ locals {
 module "vpc" {
   source = "./modules/vpc"
 
-  name_prefix        = local.name_prefix
-  vpc_cidr           = var.vpc_cidr
-  enable_nat_gateway = var.enable_nat_gateway
+  name_prefix = local.name_prefix
+  vpc_cidr    = var.vpc_cidr
 }
 
 # --- Security ---
@@ -34,24 +33,17 @@ module "iam" {
 
 module "database" {
   source = "./modules/database"
-  count  = var.enable_managed_db ? 1 : 0
 
-  name_prefix                  = local.name_prefix
-  subnet_ids                   = module.vpc.private_subnet_ids
-  security_group_id            = module.security.rds_security_group_id
-  instance_class               = var.db_instance_class
-  db_name                      = var.db_name
-  db_username                  = var.db_username
-  multi_az                     = var.db_multi_az
-  performance_insights_enabled = var.db_performance_insights
-  allocated_storage            = var.db_allocated_storage
-  max_allocated_storage        = var.db_max_allocated_storage
-  backup_retention_period      = var.db_backup_retention_period
+  name_prefix       = local.name_prefix
+  subnet_ids        = module.vpc.private_subnet_ids
+  security_group_id = module.security.rds_security_group_id
+  instance_class    = var.db_instance_class
+  db_name           = var.db_name
+  db_username       = var.db_username
 }
 
 module "cache" {
   source = "./modules/cache"
-  count  = var.enable_elasticache ? 1 : 0
 
   name_prefix       = local.name_prefix
   subnet_ids        = module.vpc.private_subnet_ids
@@ -71,20 +63,17 @@ module "compute" {
   source = "./modules/compute"
 
   name_prefix           = local.name_prefix
-  subnet_id             = var.ec2_in_public_subnet ? module.vpc.public_subnet_ids[0] : module.vpc.private_subnet_ids[0]
+  subnet_id             = module.vpc.private_subnet_ids[0]
   security_group_id     = module.security.ec2_security_group_id
   instance_type         = var.ec2_instance_type
   instance_profile_name = module.iam.instance_profile_name
   key_pair_name         = var.ec2_key_pair_name
-  volume_size           = var.ec2_volume_size
-  detailed_monitoring   = var.ec2_detailed_monitoring
 }
 
 # --- Load Balancer ---
 
 module "load_balancer" {
   source = "./modules/load_balancer"
-  count  = var.enable_alb ? 1 : 0
 
   name_prefix       = local.name_prefix
   vpc_id            = module.vpc.vpc_id
