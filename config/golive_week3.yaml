@@ -1,0 +1,23 @@
+# ============================================================
+# Go-Live Week 3 — 1/2 Position Sizes
+# ============================================================
+# Ramp up from week 2 (1/4th) to week 3 (1/2) of intended
+# live values.
+#
+# Usage:
+#   ALGO_ENV=live ALGO_GOLIVE_RAMP=week3 python -m algo_trading
+# ============================================================
+
+risk:
+  max_position_size_per_symbol: 25   # live: 50 → week3: 25 (1/2)
+  max_portfolio_exposure: "0.30"     # live: 0.6 → week3: 0.30
+  max_loss_per_trade: "125"          # live: 250 → week3: 125
+  max_daily_loss: "250"              # live: 500 → week3: 250
+  max_trades_per_day: 10
+  max_open_positions: 4              # live: 5 → week3: 4
+  max_order_value: "5000"            # live: 10000 → week3: 5000
+  kill_switch_daily_loss_pct: "0.03"
+
+position_sizing:
+  risk_per_trade_pct: "0.0025"       # live: 0.005 → week3: 0.0025
+  fixed_quantity: 5                  # live: 10 → week3: 5

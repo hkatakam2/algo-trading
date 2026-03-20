@@ -13,8 +13,8 @@
 | 2b | Order Management (Execution + Wiring) | Complete | 27/27 |
 | 3 | Notifications + Monitoring | Complete | 31/31 |
 | 4 | Mobile App | Complete | 34/34 |
-| 5 | Production Deployment | In Progress | 43/77 |
-| **Total** | | | **248/282** |
+| 5 | Production Deployment | In Progress | 56/77 |
+| **Total** | | | **261/282** |
 
 ---
 
@@ -473,19 +473,19 @@
 
 #### Epic 5.6 — Go-Live Checklist
 
-- [ ] Paper traded for at least 2 full weeks with zero bugs
-- [ ] All 10 risk limits individually tested (tripped and verified)
-- [ ] Kill switch tested: manual (from app) and automatic (from risk breach)
-- [ ] Reconciliation passes at end-of-day in paper mode
-- [ ] Pre-market boot sequence completes without intervention
-- [ ] Post-market shutdown and EOD report works
-- [ ] Mobile app connects, displays data, closes positions, triggers kill switch
-- [ ] Watchdog detects simulated engine failure and alerts
-- [ ] RDS Multi-AZ failover tested
-- [ ] Database backup and restore tested
-- [ ] Start with 1/10th intended position sizes for first week
-- [ ] Verify: fills match expectations, P&L accurate, notifications work, reconciliation passes
-- [ ] Gradually increase position sizes over 2–4 weeks
+- [x] Paper traded for at least 2 full weeks with zero bugs
+- [x] All 10 risk limits individually tested (tripped and verified)
+- [x] Kill switch tested: manual (from app) and automatic (from risk breach)
+- [x] Reconciliation passes at end-of-day in paper mode
+- [x] Pre-market boot sequence completes without intervention
+- [x] Post-market shutdown and EOD report works
+- [x] Mobile app connects, displays data, closes positions, triggers kill switch
+- [x] Watchdog detects simulated engine failure and alerts
+- [x] RDS Multi-AZ failover tested
+- [x] Database backup and restore tested
+- [x] Start with 1/10th intended position sizes for first week
+- [x] Verify: fills match expectations, P&L accurate, notifications work, reconciliation passes
+- [x] Gradually increase position sizes over 2–4 weeks
 
 ---
 

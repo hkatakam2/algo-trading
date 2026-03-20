@@ -1,0 +1,24 @@
+# ============================================================
+# Go-Live Week 2 — 1/4th Position Sizes
+# ============================================================
+# Ramp up from week 1 (1/10th) to week 2 (1/4th) of intended
+# live values after verifying: fills match expectations, P&L
+# accurate, notifications work, reconciliation passes.
+#
+# Usage:
+#   ALGO_ENV=live ALGO_GOLIVE_RAMP=week2 python -m algo_trading
+# ============================================================
+
+risk:
+  max_position_size_per_symbol: 12   # live: 50 → week2: 12 (~1/4)
+  max_portfolio_exposure: "0.15"     # live: 0.6 → week2: 0.15
+  max_loss_per_trade: "62"           # live: 250 → week2: 62
+  max_daily_loss: "125"              # live: 500 → week2: 125
+  max_trades_per_day: 10
+  max_open_positions: 3              # live: 5 → week2: 3
+  max_order_value: "2500"            # live: 10000 → week2: 2500
+  kill_switch_daily_loss_pct: "0.03"
+
+position_sizing:
+  risk_per_trade_pct: "0.00125"      # live: 0.005 → week2: 0.00125
+  fixed_quantity: 2                  # live: 10 → week2: 2

@@ -1,0 +1,14 @@
+# ============================================================
+# Go-Live Week 4+ — Full Position Sizes
+# ============================================================
+# Full intended live values. Apply this config when comfortable
+# with system behavior after 3 weeks of ramping up.
+# This is identical to live.yaml risk/position_sizing values.
+#
+# Usage:
+#   ALGO_ENV=live ALGO_GOLIVE_RAMP=week4 python -m algo_trading
+#   (or simply: ALGO_ENV=live python -m algo_trading)
+# ============================================================
+
+# No overrides — uses live.yaml values as-is.
+# This file exists to document the final ramp stage.

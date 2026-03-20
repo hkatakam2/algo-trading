@@ -1,6 +1,7 @@
 .PHONY: help install install-dev venv run test test-unit test-integration test-e2e \
         lint format type-check pre-commit-install pre-commit-run clean \
-        docker-build docker-up docker-down docker-logs docker-ps load-test-api
+        docker-build docker-up docker-down docker-logs docker-ps load-test-api \
+        go-live-checklist test-risk-limits
 
 PYTHON := python3
 VENV := .venv
@@ -43,6 +44,10 @@ help:
 	@echo ""
 	@echo "  Load Testing:"
 	@echo "    load-test-api     Run API load test (requires k6)"
+	@echo ""
+	@echo "  Go-Live:"
+	@echo "    go-live-checklist Run automated go-live readiness checks"
+	@echo "    test-risk-limits  Run all risk limit verification tests"
 	@echo ""
 	@echo "  Maintenance:"
 	@echo "    clean             Remove build artifacts and caches"
@@ -107,6 +112,12 @@ load-test-api:
 	API_BASE_URL=$${API_BASE_URL:-https://localhost} \
 	API_INSECURE=$${API_INSECURE:-true} \
 	k6 run -e API_BASE_URL=$$API_BASE_URL -e API_INSECURE=$$API_INSECURE load_tests/api_mobile.k6.js
+
+go-live-checklist:
+	./scripts/go_live_checklist.sh
+
+test-risk-limits:
+	$(PYTEST) tests/unit/test_risk_limits_verification.py tests/unit/test_go_live_readiness.py -v
 
 clean:
 	rm -rf build/ dist/ *.egg-info/

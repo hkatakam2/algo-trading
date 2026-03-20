@@ -1,0 +1,24 @@
+# ============================================================
+# Go-Live Week 1 — 1/10th Position Sizes
+# ============================================================
+# Layer this ON TOP of live.yaml for the first week of live
+# trading. All risk limits are reduced to 1/10th of intended
+# live values to limit exposure while verifying system behavior.
+#
+# Usage:
+#   ALGO_ENV=live ALGO_GOLIVE_RAMP=week1 python -m algo_trading
+# ============================================================
+
+risk:
+  max_position_size_per_symbol: 5    # live: 50 → week1: 5
+  max_portfolio_exposure: "0.06"     # live: 0.6 → week1: 0.06
+  max_loss_per_trade: "25"           # live: 250 → week1: 25
+  max_daily_loss: "50"               # live: 500 → week1: 50
+  max_trades_per_day: 10
+  max_open_positions: 2              # live: 5 → week1: 2
+  max_order_value: "1000"            # live: 10000 → week1: 1000
+  kill_switch_daily_loss_pct: "0.03"
+
+position_sizing:
+  risk_per_trade_pct: "0.0005"       # live: 0.005 → week1: 0.0005
+  fixed_quantity: 1                  # live: 10 → week1: 1
