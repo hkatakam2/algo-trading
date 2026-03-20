@@ -271,7 +271,7 @@ class TradingEngine:
         logger.info("trading_engine_stopped")
 
     async def boot(self) -> None:
-        """Boot sequence: authenticate → reconcile → subscribe data → start strategies."""
+        """Boot: authenticate, reconcile, recover state, subscribe, start."""
         if self._booted:
             return
         if not self._settings.trading.enabled:
@@ -288,6 +288,10 @@ class TradingEngine:
         broker_positions = await self._broker.get_positions()
         self._seed_positions(broker_positions)
         await self._reconciler.reconcile_startup()
+
+        # Recover intraday session state from the event store so that
+        # daily loss limits, trade counts, and kill switch survive restarts.
+        await self._recover_session_state()
 
         # Fetch warmup bars before starting strategies so they have history
         warmup_bars = await self._market_data.fetch_warmup_bars(self._settings.trading.warmup_bars)
@@ -341,6 +345,178 @@ class TradingEngine:
         if not self._is_trading_day(now):
             return False
         return self._is_within_boot_window(now)
+
+    # ------------------------------------------------------------------
+    # Session state recovery
+    # ------------------------------------------------------------------
+
+    async def _recover_session_state(self) -> None:
+        """Rebuild intraday counters and kill switch state from the event store.
+
+        Queries today's ORDER_FILLED, ORDER_PARTIALLY_FILLED,
+        KILL_SWITCH_ACTIVATED, and KILL_SWITCH_RESET events so that
+        ``_trades_today``, ``_realized_pnl_offset``, and the kill switch
+        survive Docker / process restarts.
+        """
+        if not self._event_store.is_connected:
+            logger.warning("session_recovery_skipped", reason="event_store_not_connected")
+            return
+
+        now = datetime.now(tz=UTC)
+        self._roll_trade_day(now)
+        local_now = now.astimezone(self._tz)
+        today_start = datetime.combine(local_now.date(), time.min, tzinfo=self._tz).astimezone(UTC)
+
+        try:
+            events = await self._event_store.replay_multi(
+                start=today_start,
+                event_types=[
+                    EventType.ORDER_FILLED,
+                    EventType.ORDER_PARTIALLY_FILLED,
+                    EventType.KILL_SWITCH_ACTIVATED,
+                    EventType.KILL_SWITCH_RESET,
+                ],
+            )
+        except Exception:
+            logger.warning("session_recovery_query_failed", exc_info=True)
+            return
+
+        recovered_trades, recovered_pnl = self._replay_fill_events(events)
+        kill_switch_active = self._replay_kill_switch_events(events)
+
+        if recovered_trades > 0 or kill_switch_active:
+            logger.info(
+                "session_state_recovered",
+                trades_today=self._trades_today,
+                recovered_realized_pnl=str(recovered_pnl),
+                kill_switch_reactivated=kill_switch_active,
+            )
+
+    def _replay_fill_events(self, events: list[Event]) -> tuple[int, Decimal]:
+        """Count today's fills and compute realized P&L from fill events.
+
+        Returns (trade_count, realized_pnl_from_fills).
+        """
+        fill_types = {EventType.ORDER_FILLED, EventType.ORDER_PARTIALLY_FILLED}
+        trade_count = sum(1 for e in events if e.event_type in fill_types)
+        self._trades_today = trade_count
+
+        # Adjust the realized-pnl offset so that daily_realized = total_realized - offset
+        # reflects only *today's* realized P&L.  The position tracker was already
+        # seeded from the broker (which includes all-time realized), so the offset
+        # should exclude today's contribution.  Compute: offset = total - today's.
+        positions = self._order_manager.position_tracker.all_positions()
+        total_realized = sum((pos.realized_pnl for pos in positions.values()), Decimal("0"))
+        # We don't have a precise per-fill realized from the event payload alone.
+        # Instead, we trust the broker-seeded realized_pnl and back out the offset
+        # so that the daily P&L equals total_realized minus the offset that was
+        # correct at the *start* of today (before any fills).  We know the number
+        # of fills and can query the event payloads, but the most robust approach
+        # is: total_realized already includes today's fills (broker truth), so
+        # the pre-today offset = total_realized - daily_realized.
+        # We derive daily_realized by summing individual fill realized amounts.
+        daily_realized = self._compute_daily_realized_from_events(events)
+        self._realized_pnl_offset = total_realized - daily_realized
+
+        return trade_count, daily_realized
+
+    def _compute_daily_realized_from_events(self, events: list[Event]) -> Decimal:
+        """Reconstruct today's realized P&L by replaying fill events against positions.
+
+        We track a virtual position per symbol and compute realized P&L the same
+        way PositionTracker does, using fill_price and fill_quantity from the
+        event payloads along with the order side.
+        """
+        fill_types = {EventType.ORDER_FILLED, EventType.ORDER_PARTIALLY_FILLED}
+        # Virtual per-symbol tracking: (quantity, avg_entry)
+        virtual: dict[str, tuple[Decimal, Decimal]] = {}
+        daily_realized = Decimal("0")
+
+        for event in events:
+            if event.event_type not in fill_types:
+                continue
+            payload = event.payload
+            symbol = (event.symbol or str(payload.get("symbol", ""))).upper()
+            if not symbol:
+                continue
+
+            fill_price = self._dec(payload.get("fill_price"))
+            fill_qty_raw = payload.get("fill_quantity", payload.get("filled_qty", "0"))
+            fill_qty = self._dec(fill_qty_raw)
+            if fill_price <= 0 or fill_qty <= 0:
+                continue
+
+            side_str = str(payload.get("side", "")).lower()
+            delta = fill_qty if side_str == "buy" else -fill_qty
+
+            qty, avg_entry = virtual.get(symbol, (Decimal("0"), Decimal("0")))
+
+            if qty == 0:
+                # Opening new virtual position
+                virtual[symbol] = (delta, fill_price)
+                continue
+
+            if (qty > 0 and delta > 0) or (qty < 0 and delta < 0):
+                # Adding to position — no realized P&L
+                new_qty = qty + delta
+                total_cost = abs(qty) * avg_entry + abs(delta) * fill_price
+                new_avg = total_cost / abs(new_qty) if new_qty != 0 else Decimal("0")
+                virtual[symbol] = (new_qty, new_avg)
+                continue
+
+            # Reducing / closing / reversing
+            close_qty = min(abs(delta), abs(qty))
+            if qty > 0:
+                realized = (fill_price - avg_entry) * close_qty
+            else:
+                realized = (avg_entry - fill_price) * close_qty
+            daily_realized += realized
+
+            remaining = abs(qty) - close_qty
+            if remaining > 0:
+                # Partial close, keep direction
+                new_qty = remaining if qty > 0 else -remaining
+                virtual[symbol] = (new_qty, avg_entry)
+            elif abs(delta) > close_qty:
+                # Reversal
+                leftover = abs(delta) - close_qty
+                new_qty = leftover if delta > 0 else -leftover
+                virtual[symbol] = (new_qty, fill_price)
+            else:
+                # Fully closed
+                virtual[symbol] = (Decimal("0"), Decimal("0"))
+
+        return daily_realized
+
+    def _replay_kill_switch_events(self, events: list[Event]) -> bool:
+        """Check if the kill switch should still be active based on today's events.
+
+        Returns True if the kill switch was re-activated.
+        """
+        last_activation: Event | None = None
+        last_reset: Event | None = None
+
+        for event in events:
+            if event.event_type == EventType.KILL_SWITCH_ACTIVATED:
+                last_activation = event
+            elif event.event_type == EventType.KILL_SWITCH_RESET:
+                last_reset = event
+
+        if last_activation is None:
+            return False
+
+        # If there's a reset after the last activation, kill switch was cleared
+        if last_reset is not None and last_reset.timestamp >= last_activation.timestamp:
+            return False
+
+        # Kill switch was activated and not reset — re-activate it
+        payload = last_activation.payload
+        self._kill_switch.activate(
+            triggered_by=str(payload.get("triggered_by", "session_recovery")),
+            reason=str(payload.get("reason", "re-activated after restart")),
+            details={"recovered_from_event_store": True},
+        )
+        return True
 
     # ------------------------------------------------------------------
     # Event handlers
@@ -738,10 +914,12 @@ class TradingEngine:
                 "signal_id": order.signal_id,
                 "strategy_id": order.strategy_id,
                 "symbol": order.symbol,
+                "side": order.side.value,
                 "fill_price": str(fill_price),
                 "fill_quantity": int(fill_qty),
                 "filled_qty": str(order.filled_qty),
                 "avg_fill_price": str(order.avg_fill_price) if order.avg_fill_price else None,
+                "intended_price": str(order.intended_price) if order.intended_price else None,
                 "status": order.status.value,
             },
         )

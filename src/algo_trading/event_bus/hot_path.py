@@ -69,9 +69,15 @@ class HotPathEventBus(EventBus):
 
         await self._local_bus.publish(stream, event)
 
-        # Skip Redis publish when called from a non-main event loop (e.g.
-        # Alpaca WebSocket thread) to prevent cross-loop asyncio crashes.
+        # When called from a non-main event loop (e.g. Alpaca WebSocket
+        # thread), schedule the durable publish on the main loop instead
+        # of skipping it — otherwise events never reach Redis/PostgreSQL.
         if not self._on_main_loop():
+            if self._main_loop is not None and self._main_loop.is_running():
+                asyncio.run_coroutine_threadsafe(
+                    self._publish_durable_safe(stream, event),
+                    self._main_loop,
+                )
             return event.id
 
         try:
@@ -85,6 +91,22 @@ class HotPathEventBus(EventBus):
                 exc_info=True,
             )
             return event.id
+
+    async def _publish_durable_safe(self, stream: str, event: Event) -> None:
+        """Publish to the durable bus with exception handling.
+
+        Used when scheduling a cross-loop publish via run_coroutine_threadsafe.
+        """
+        try:
+            await self._durable_bus.publish(stream, event)
+        except Exception:
+            logger.warning(
+                "event_bus_publish_degraded",
+                stream=stream,
+                event_type=event.event_type.value,
+                event_id=event.id,
+                exc_info=True,
+            )
 
     async def subscribe(
         self,
