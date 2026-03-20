@@ -35,6 +35,17 @@ strategy:
         quantity: 10
         stop_loss_pct: "0.02"
         take_profit_pct: "0.05"
+    rsi_mean_reversion:
+      class: "algo_trading.strategy.rsi_mean_reversion.RSIMeanReversion"
+      symbols: ["AAPL", "MSFT", "GOOGL", "AMZN"]
+      timeframe: "1m"
+      parameters:
+        rsi_period: 7
+        oversold: "35"
+        overbought: "65"
+        quantity: 5
+        stop_loss_pct: "0.015"
+        take_profit_pct: "0.03"
 
 # --- Risk Limits (RiskEnvelope) ---
 risk:
