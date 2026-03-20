@@ -27,12 +27,12 @@ strategy:
   plugins:
     sma_crossover:
       class: "algo_trading.strategy.sma_crossover.SMACrossover"
-      symbols: ["AAPL", "MSFT"]
-      timeframe: "5m"
+      symbols: ["AAPL", "MSFT", "GOOGL", "AMZN"]
+      timeframe: "1m"
       parameters:
-        fast_period: 10
-        slow_period: 30
-        quantity: 10
+        fast_period: 3
+        slow_period: 7
+        quantity: 5
         stop_loss_pct: "0.02"
         take_profit_pct: "0.05"
     rsi_mean_reversion:
@@ -40,9 +40,9 @@ strategy:
       symbols: ["AAPL", "MSFT", "GOOGL", "AMZN"]
       timeframe: "1m"
       parameters:
-        rsi_period: 7
-        oversold: "35"
-        overbought: "65"
+        rsi_period: 4
+        oversold: "45"
+        overbought: "55"
         quantity: 5
         stop_loss_pct: "0.015"
         take_profit_pct: "0.03"

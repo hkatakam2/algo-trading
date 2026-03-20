@@ -102,7 +102,6 @@ class AlpacaAdapter(BrokerAdapter):
             api_key=api_key,
             secret_key=api_secret,
             paper=paper,
-            url_override=self._alpaca_config.base_url,
         )
 
         logger.info("alpaca_adapter_connected", paper=paper, base_url=self._alpaca_config.base_url)
@@ -319,7 +318,6 @@ class AlpacaAdapter(BrokerAdapter):
             api_key=api_key,
             secret_key=api_secret,
             paper=paper,
-            url_override=self._alpaca_config.base_url,
         )
         if self._order_update_cb is not None:
             self._stream.subscribe_trade_updates(self._on_trade_update)
