@@ -116,6 +116,23 @@ module "lambda" {
   aws_secret_name   = module.secrets.watchdog_secret_name
 }
 
+# --- Cross-Region Watchdog (us-west-2) ---
+
+module "watchdog_cross_region" {
+  source = "./modules/watchdog_cross_region"
+
+  providers = {
+    aws = aws.watchdog
+  }
+
+  name_prefix             = local.name_prefix
+  health_check_url        = var.watchdog_health_check_url
+  schedule                = var.watchdog_schedule
+  failure_threshold       = 3
+  emergency_close_enabled = var.watchdog_emergency_close_enabled
+  alarm_email             = var.alarm_email
+}
+
 # --- Monitoring & Alerting ---
 
 module "monitoring" {

@@ -63,6 +63,21 @@ output "sns_alarm_topic_arn" {
   value       = module.monitoring.sns_topic_arn
 }
 
+output "watchdog_xregion_function_name" {
+  description = "Name of the cross-region watchdog Lambda function (us-west-2)"
+  value       = module.watchdog_cross_region.function_name
+}
+
+output "watchdog_xregion_secret_arn" {
+  description = "ARN of the cross-region watchdog Secrets Manager secret (us-west-2)"
+  value       = module.watchdog_cross_region.secret_arn
+}
+
+output "watchdog_xregion_sns_topic_arn" {
+  description = "ARN of the cross-region watchdog SNS alert topic (us-west-2)"
+  value       = module.watchdog_cross_region.sns_topic_arn
+}
+
 output "cloudwatch_log_group" {
   description = "Name of the trading engine CloudWatch Log Group"
   value       = module.monitoring.log_group_name

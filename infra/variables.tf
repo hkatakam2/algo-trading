@@ -81,6 +81,24 @@ variable "watchdog_schedule" {
   default     = "rate(1 minute)"
 }
 
+variable "watchdog_region" {
+  description = "AWS region for the cross-region watchdog Lambda (should differ from aws_region)"
+  type        = string
+  default     = "us-west-2"
+}
+
+variable "watchdog_health_check_url" {
+  description = "HTTPS URL of the trading engine health endpoint for cross-region watchdog (via ALB)"
+  type        = string
+  default     = ""
+}
+
+variable "watchdog_emergency_close_enabled" {
+  description = "Enable Alpaca emergency close when watchdog detects engine failure"
+  type        = bool
+  default     = false
+}
+
 variable "github_repository" {
   description = "GitHub repository in owner/repo format for OIDC federation"
   type        = string

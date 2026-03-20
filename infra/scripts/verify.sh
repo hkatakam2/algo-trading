@@ -231,6 +231,71 @@ else
 fi
 echo ""
 
+# ---- 7b. Cross-Region Watchdog Lambda (us-west-2) ----
+echo "▸ Lambda (Cross-Region Watchdog — us-west-2)"
+XREGION="us-west-2"
+XREGION_LAMBDA="${PREFIX}-watchdog-xregion"
+XREGION_STATE=$(aws lambda get-function --function-name "$XREGION_LAMBDA" --query 'Configuration.State' --output text --region "$XREGION" 2>/dev/null || echo "None")
+if [ "$XREGION_STATE" != "None" ] && [ -n "$XREGION_STATE" ]; then
+    [ "$XREGION_STATE" = "Active" ] && check_pass "Cross-region Lambda active: $XREGION_LAMBDA" || check_warn "Cross-region Lambda state: $XREGION_STATE"
+
+    XREGION_RUNTIME=$(aws lambda get-function --function-name "$XREGION_LAMBDA" --query 'Configuration.Runtime' --output text --region "$XREGION")
+    check_pass "Runtime: $XREGION_RUNTIME"
+
+    XREGION_TIMEOUT=$(aws lambda get-function --function-name "$XREGION_LAMBDA" --query 'Configuration.Timeout' --output text --region "$XREGION")
+    check_pass "Timeout: ${XREGION_TIMEOUT}s"
+
+    # Verify NOT in a VPC (cross-region hits ALB over public internet)
+    XREGION_VPC=$(aws lambda get-function --function-name "$XREGION_LAMBDA" --query 'Configuration.VpcConfig.VpcId' --output text --region "$XREGION")
+    if [ "$XREGION_VPC" = "None" ] || [ -z "$XREGION_VPC" ] || [ "$XREGION_VPC" = "" ]; then
+        check_pass "Not in VPC (reaches ALB over public internet)"
+    else
+        check_warn "Unexpectedly in VPC: $XREGION_VPC"
+    fi
+
+    # Verify environment variables
+    HEALTH_URL=$(aws lambda get-function --function-name "$XREGION_LAMBDA" --query 'Configuration.Environment.Variables.HEALTH_CHECK_URL' --output text --region "$XREGION")
+    [ -n "$HEALTH_URL" ] && [ "$HEALTH_URL" != "None" ] && check_pass "Health check URL configured" || check_fail "HEALTH_CHECK_URL not set"
+
+    SNS_ARN=$(aws lambda get-function --function-name "$XREGION_LAMBDA" --query 'Configuration.Environment.Variables.SNS_TOPIC_ARN' --output text --region "$XREGION")
+    [ -n "$SNS_ARN" ] && [ "$SNS_ARN" != "None" ] && check_pass "SNS topic ARN configured" || check_fail "SNS_TOPIC_ARN not set"
+
+    STATE_PARAM=$(aws lambda get-function --function-name "$XREGION_LAMBDA" --query 'Configuration.Environment.Variables.STATE_PARAMETER_NAME' --output text --region "$XREGION")
+    [ -n "$STATE_PARAM" ] && [ "$STATE_PARAM" != "None" ] && check_pass "State parameter configured" || check_fail "STATE_PARAMETER_NAME not set"
+else
+    check_fail "Cross-region Lambda not found: $XREGION_LAMBDA (region: $XREGION)"
+fi
+
+# Verify cross-region Secrets Manager
+XREGION_SECRET="algo-trading/watchdog"
+XREGION_SECRET_EXISTS=$(aws secretsmanager describe-secret --secret-id "$XREGION_SECRET" --query 'Name' --output text --region "$XREGION" 2>/dev/null || echo "None")
+if [ "$XREGION_SECRET_EXISTS" != "None" ] && [ -n "$XREGION_SECRET_EXISTS" ]; then
+    check_pass "Cross-region watchdog secret exists: $XREGION_SECRET"
+else
+    check_fail "Cross-region watchdog secret not found: $XREGION_SECRET (region: $XREGION)"
+fi
+
+# Verify SNS topic in us-west-2
+XREGION_SNS=$(aws sns list-topics --query "Topics[?contains(TopicArn, 'watchdog-alerts')].TopicArn" --output text --region "$XREGION" 2>/dev/null || echo "None")
+if [ "$XREGION_SNS" != "None" ] && [ -n "$XREGION_SNS" ]; then
+    check_pass "Cross-region SNS topic: $XREGION_SNS"
+else
+    check_fail "Cross-region watchdog SNS topic not found (region: $XREGION)"
+fi
+
+# Verify CloudWatch Events rule (schedule)
+XREGION_RULE="${PREFIX}-watchdog-xregion-schedule"
+XREGION_RULE_STATE=$(aws events describe-rule --name "$XREGION_RULE" --query 'State' --output text --region "$XREGION" 2>/dev/null || echo "None")
+if [ "$XREGION_RULE_STATE" = "ENABLED" ]; then
+    XREGION_SCHEDULE=$(aws events describe-rule --name "$XREGION_RULE" --query 'ScheduleExpression' --output text --region "$XREGION")
+    check_pass "Schedule rule enabled: $XREGION_SCHEDULE"
+elif [ "$XREGION_RULE_STATE" != "None" ]; then
+    check_warn "Schedule rule state: $XREGION_RULE_STATE"
+else
+    check_fail "Schedule rule not found: $XREGION_RULE (region: $XREGION)"
+fi
+echo ""
+
 # ---- 8. Security Groups ----
 echo "▸ Security Groups"
 for SG_SUFFIX in ec2 alb rds redis lambda; do

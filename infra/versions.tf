@@ -24,3 +24,17 @@ provider "aws" {
     }
   }
 }
+
+# Cross-region provider for watchdog Lambda (independent failure domain)
+provider "aws" {
+  alias  = "watchdog"
+  region = var.watchdog_region
+
+  default_tags {
+    tags = {
+      Project     = "algo-trading"
+      Environment = var.environment
+      ManagedBy   = "terraform"
+    }
+  }
+}
