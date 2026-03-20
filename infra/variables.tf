@@ -85,3 +85,9 @@ variable "github_repository" {
   description = "GitHub repository in owner/repo format for OIDC federation"
   type        = string
 }
+
+variable "alarm_email" {
+  description = "Email address for CloudWatch alarm notifications (leave empty to skip)"
+  type        = string
+  default     = ""
+}

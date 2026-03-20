@@ -1,5 +1,6 @@
 locals {
-  name_prefix = "${var.project_name}-${var.environment}"
+  name_prefix                       = "${var.project_name}-${var.environment}"
+  cloudwatch_agent_config_parameter = "/${var.project_name}-${var.environment}/cloudwatch-agent/config"
 }
 
 # --- Networking ---
@@ -80,12 +81,13 @@ module "ecr" {
 module "compute" {
   source = "./modules/compute"
 
-  name_prefix           = local.name_prefix
-  subnet_id             = module.vpc.private_subnet_ids[0]
-  security_group_id     = module.security.ec2_security_group_id
-  instance_type         = var.ec2_instance_type
-  instance_profile_name = module.iam.instance_profile_name
-  key_pair_name         = var.ec2_key_pair_name
+  name_prefix                       = local.name_prefix
+  subnet_id                         = module.vpc.private_subnet_ids[0]
+  security_group_id                 = module.security.ec2_security_group_id
+  instance_type                     = var.ec2_instance_type
+  instance_profile_name             = module.iam.instance_profile_name
+  key_pair_name                     = var.ec2_key_pair_name
+  cloudwatch_agent_config_parameter = local.cloudwatch_agent_config_parameter
 }
 
 # --- Load Balancer ---
@@ -112,6 +114,19 @@ module "lambda" {
   schedule          = var.watchdog_schedule
   iam_role_arn      = module.iam.lambda_role_arn
   aws_secret_name   = module.secrets.watchdog_secret_name
+}
+
+# --- Monitoring & Alerting ---
+
+module "monitoring" {
+  source = "./modules/monitoring"
+
+  name_prefix             = local.name_prefix
+  ec2_instance_id         = module.compute.instance_id
+  alb_arn_suffix          = module.load_balancer.alb_arn_suffix
+  target_group_arn_suffix = module.load_balancer.target_group_arn_suffix
+  rds_instance_identifier = module.database.identifier
+  alarm_email             = var.alarm_email
 }
 
 # --- CI/CD ---

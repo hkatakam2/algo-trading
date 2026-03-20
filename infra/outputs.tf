@@ -57,3 +57,13 @@ output "github_deploy_role_arn" {
   description = "ARN of the GitHub Actions deploy role (configure as GitHub secret)"
   value       = module.cicd.github_deploy_role_arn
 }
+
+output "sns_alarm_topic_arn" {
+  description = "ARN of the SNS topic for CloudWatch alarm notifications"
+  value       = module.monitoring.sns_topic_arn
+}
+
+output "cloudwatch_log_group" {
+  description = "Name of the trading engine CloudWatch Log Group"
+  value       = module.monitoring.log_group_name
+}

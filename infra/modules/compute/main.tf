@@ -75,6 +75,17 @@ resource "aws_instance" "trading_engine" {
 
     # Install CloudWatch agent
     dnf install -y amazon-cloudwatch-agent
+
+    # Create application log directory
+    mkdir -p /var/log/algo-trading
+    chown ec2-user:ec2-user /var/log/algo-trading
+
+    # Configure and start CloudWatch agent from SSM parameter
+    /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+      -a fetch-config \
+      -m ec2 \
+      -s \
+      -c ssm:${var.cloudwatch_agent_config_parameter}
   EOF
   )
 

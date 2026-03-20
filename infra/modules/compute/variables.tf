@@ -28,3 +28,8 @@ variable "key_pair_name" {
   type        = string
   default     = ""
 }
+
+variable "cloudwatch_agent_config_parameter" {
+  description = "Name of the SSM parameter containing the CloudWatch agent configuration"
+  type        = string
+}
