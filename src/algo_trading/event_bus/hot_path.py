@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from algo_trading.event_bus.base import EventBus, EventHandler, Subscription
 from algo_trading.logging import get_logger
 from algo_trading.shared.models import Event
@@ -21,6 +23,7 @@ class HotPathEventBus(EventBus):
         super().__init__()
         self._local_bus = local_bus
         self._durable_bus = durable_bus
+        self._main_loop: asyncio.AbstractEventLoop | None = None
 
     @property
     def durable_bus(self) -> EventBus:
@@ -33,6 +36,7 @@ class HotPathEventBus(EventBus):
     async def start(self) -> None:
         if self._running:
             return
+        self._main_loop = asyncio.get_running_loop()
         await self._local_bus.start()
         try:
             await self._durable_bus.start()
@@ -49,11 +53,26 @@ class HotPathEventBus(EventBus):
         self._running = False
         logger.info("event_bus_stopped", backend="hot_path")
 
+    def _on_main_loop(self) -> bool:
+        """Check if we are running on the main event loop."""
+        if self._main_loop is None:
+            return True
+        try:
+            current = asyncio.get_running_loop()
+        except RuntimeError:
+            return False
+        return current is self._main_loop
+
     async def publish(self, stream: str, event: Event) -> str:
         if not self._running:
             return event.id
 
         await self._local_bus.publish(stream, event)
+
+        # Skip Redis publish when called from a non-main event loop (e.g.
+        # Alpaca WebSocket thread) to prevent cross-loop asyncio crashes.
+        if not self._on_main_loop():
+            return event.id
 
         try:
             return await self._durable_bus.publish(stream, event)

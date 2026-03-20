@@ -1,23 +1,19 @@
-"""RSI Mean-Reversion Strategy — high-frequency signal generator.
+"""RSI Mean-Reversion Strategy.
 
-A short-period RSI strategy designed to generate frequent signals by
-trading overbought/oversold conditions with aggressive thresholds:
+A classic RSI strategy that trades overbought/oversold conditions
+using Wilder's traditional thresholds:
 
 - ENTRY_LONG when RSI drops below the oversold threshold (mean-reversion buy)
 - EXIT when RSI rises above the overbought threshold (take profit / exit)
 
-With a short lookback (default 7) and tight thresholds (default 35/65),
-this strategy will fire significantly more often than a moving-average
-crossover, making it useful for verifying end-to-end system operation.
-
 Parameters (via config.parameters)
 -----------------------------------
-rsi_period      : int   — RSI lookback window (default 7)
-oversold        : str   — RSI level to trigger ENTRY_LONG (default "35")
-overbought      : str   — RSI level to trigger EXIT (default "65")
+rsi_period      : int   — RSI lookback window (default 14)
+oversold        : str   — RSI level to trigger ENTRY_LONG (default "30")
+overbought      : str   — RSI level to trigger EXIT (default "70")
 quantity        : int   — Shares per signal (default 5)
-stop_loss_pct   : str   — Stop-loss as decimal fraction below entry (default "0.015")
-take_profit_pct : str   — Take-profit as decimal fraction above entry (default "0.03")
+stop_loss_pct   : str   — Stop-loss as decimal fraction below entry (default "0.02")
+take_profit_pct : str   — Take-profit as decimal fraction above entry (default "0.05")
 """
 
 from __future__ import annotations
@@ -40,18 +36,18 @@ _HUNDRED = Decimal("100")
 
 
 class RSIMeanReversion(Strategy):
-    """RSI mean-reversion strategy plugin — generates frequent signals."""
+    """RSI mean-reversion strategy plugin."""
 
     def __init__(self, config: StrategyPluginConfig) -> None:
         super().__init__(config)
         params = config.parameters
 
-        self.rsi_period: int = int(params.get("rsi_period", 7))
-        self.oversold: Decimal = Decimal(str(params.get("oversold", "35")))
-        self.overbought: Decimal = Decimal(str(params.get("overbought", "65")))
+        self.rsi_period: int = int(params.get("rsi_period", 14))
+        self.oversold: Decimal = Decimal(str(params.get("oversold", "30")))
+        self.overbought: Decimal = Decimal(str(params.get("overbought", "70")))
         self.quantity: int = int(params.get("quantity", 5))
-        self.stop_loss_pct: Decimal = Decimal(str(params.get("stop_loss_pct", "0.015")))
-        self.take_profit_pct: Decimal = Decimal(str(params.get("take_profit_pct", "0.03")))
+        self.stop_loss_pct: Decimal = Decimal(str(params.get("stop_loss_pct", "0.02")))
+        self.take_profit_pct: Decimal = Decimal(str(params.get("take_profit_pct", "0.05")))
 
         if self.rsi_period < 2:
             msg = f"rsi_period ({self.rsi_period}) must be >= 2"

@@ -593,45 +593,62 @@ class MarketDataHandler:
         )
 
         result: dict[str, list[Bar]] = {}
+        data_feed = DataFeed.SIP if self._alpaca_config.data_feed == "sip" else DataFeed.IEX
+        loop = asyncio.get_running_loop()
 
-        try:
-            loop = asyncio.get_running_loop()
-            data_feed = DataFeed.SIP if self._alpaca_config.data_feed == "sip" else DataFeed.IEX
-            request = StockBarsRequest(
-                symbol_or_symbols=self._symbols,
-                timeframe=TimeFrame(1, TimeFrameUnit.Minute),
-                start=start_time,
-                end=end_time,
-                feed=data_feed,
-            )
-            bar_set = await loop.run_in_executor(None, self._hist_client.get_stock_bars, request)
+        # Try fetching; on failure, retry with an end-time offset to avoid
+        # hitting Alpaca's "recent SIP data" restriction for free-tier accounts.
+        for attempt, end_offset_minutes in enumerate([0, 16]):
+            try:
+                adj_end = end_time - timedelta(minutes=end_offset_minutes)
+                adj_start = adj_end - timedelta(minutes=lookback_minutes)
+                request = StockBarsRequest(
+                    symbol_or_symbols=self._symbols,
+                    timeframe=TimeFrame(1, TimeFrameUnit.Minute),
+                    start=adj_start,
+                    end=adj_end,
+                    feed=data_feed,
+                )
+                bar_set = await loop.run_in_executor(
+                    None, self._hist_client.get_stock_bars, request
+                )
 
-            data_dict: dict[str, list[AlpacaBar]] | None = None
-            if bar_set and hasattr(bar_set, "data"):
-                data_dict = bar_set.data
-            elif bar_set and isinstance(bar_set, dict):
-                data_dict = bar_set
+                data_dict: dict[str, list[AlpacaBar]] | None = None
+                if bar_set and hasattr(bar_set, "data"):
+                    data_dict = bar_set.data
+                elif bar_set and isinstance(bar_set, dict):
+                    data_dict = bar_set
 
-            if data_dict:
-                for symbol, bars in data_dict.items():
-                    symbol_str = str(symbol)
-                    normalized: list[Bar] = []
-                    for alpaca_bar in bars:
-                        bar = normalize_bar(alpaca_bar, timeframe=Timeframe.MIN_1)
-                        if bar is not None:
-                            normalized.append(bar)
-                    # Keep only the last num_bars, oldest first
-                    result[symbol_str] = normalized[-num_bars:]
+                if data_dict:
+                    for symbol, bars in data_dict.items():
+                        symbol_str = str(symbol)
+                        normalized: list[Bar] = []
+                        for alpaca_bar in bars:
+                            bar = normalize_bar(alpaca_bar, timeframe=Timeframe.MIN_1)
+                            if bar is not None:
+                                normalized.append(bar)
+                        # Keep only the last num_bars, oldest first
+                        result[symbol_str] = normalized[-num_bars:]
 
-            total = sum(len(v) for v in result.values())
-            logger.info(
-                "warmup_bars_fetched",
-                total_bars=total,
-                per_symbol={s: len(b) for s, b in result.items()},
-            )
+                total = sum(len(v) for v in result.values())
+                logger.info(
+                    "warmup_bars_fetched",
+                    total_bars=total,
+                    per_symbol={s: len(b) for s, b in result.items()},
+                    attempt=attempt,
+                    end_offset_minutes=end_offset_minutes,
+                )
+                break
 
-        except Exception:
-            logger.exception("warmup_bars_fetch_failed")
+            except Exception:
+                if attempt == 0:
+                    logger.warning(
+                        "warmup_bars_fetch_retry",
+                        end_offset_minutes=16,
+                        exc_info=True,
+                    )
+                else:
+                    logger.exception("warmup_bars_fetch_failed")
 
         return result
 
