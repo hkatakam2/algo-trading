@@ -1,20 +1,26 @@
-name: Deploy
+name: Deploy to Live
 
 on:
   workflow_dispatch:
     inputs:
-      environment:
-        description: "Deployment target"
-        required: true
-        type: choice
-        options:
-          - paper
-          - live
+      image_tag:
+        description: "Image tag to deploy (e.g., sha-abc1234). Defaults to latest."
+        required: false
+        type: string
+        default: "latest"
       confirm_off_hours:
         description: "I confirm this deploy is outside market hours"
         required: true
         type: boolean
         default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
 
 jobs:
   market-hours-guard:
@@ -44,40 +50,111 @@ jobs:
 
           echo "Market hours check passed. Safe to deploy."
 
-  approve:
-    name: Manual Approval Gate
+  preflight:
+    name: Pre-flight Checks
     needs: market-hours-guard
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    outputs:
+      image_tag: ${{ steps.resolve.outputs.image_tag }}
     steps:
-      - name: Confirm deployment
+      - name: Validate confirmation
         run: |
           if [ "${{ inputs.confirm_off_hours }}" != "true" ]; then
             echo "::error::You must confirm that this deploy is outside market hours."
             exit 1
           fi
-          echo "Deployment to '${{ inputs.environment }}' approved."
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Resolve and verify image tag
+        id: resolve
+        run: |
+          IMAGE_TAG="${{ inputs.image_tag }}"
+          echo "Verifying image ${IMAGE_TAG} exists in ECR..."
+
+          REPO_NAME=$(echo '${{ secrets.ECR_REPOSITORY_URL }}' | cut -d'/' -f2-)
+
+          aws ecr describe-images \
+            --repository-name "$REPO_NAME" \
+            --image-ids imageTag="$IMAGE_TAG" > /dev/null 2>&1 || {
+            echo "::error::Image tag '${IMAGE_TAG}' not found in ECR."
+            echo "::error::Available tags:"
+            aws ecr list-images --repository-name "$REPO_NAME" --query 'imageIds[*].imageTag' --output text || true
+            exit 1
+          }
+
+          echo "Image verified: ${IMAGE_TAG}"
+          echo "image_tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+
+  approve:
+    name: Manual Approval Gate
+    needs: preflight
+    runs-on: ubuntu-latest
+    environment: live
+    steps:
+      - name: Approval confirmed
+        run: |
+          echo "Live deployment approved."
+          echo "Image tag: ${{ needs.preflight.outputs.image_tag }}"
 
   deploy:
-    name: Deploy to ${{ inputs.environment }}
-    needs: approve
+    name: Deploy to Live
+    needs: [preflight, approve]
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
-      - name: Tag build with commit SHA
-        id: meta
-        run: |
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
-      - name: Deploy (placeholder)
+      - name: Deploy to EC2 via SSM
+        id: deploy
         run: |
-          echo "Deploying algo-trading:${{ steps.meta.outputs.sha_short }} to ${{ inputs.environment }}"
-          echo "Full SHA: ${{ steps.meta.outputs.sha }}"
-          # Actual deployment steps will be added when AWS infrastructure is provisioned.
-          # Example:
-          #   - Pull image from ECR
-          #   - Update ECS task definition
-          #   - Deploy new task revision
-          #   - Wait for health check
+          IMAGE_TAG="${{ needs.preflight.outputs.image_tag }}"
+          echo "Deploying algo-trading:${IMAGE_TAG} to LIVE"
+
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "${{ secrets.EC2_INSTANCE_ID }}" \
+            --document-name "AWS-RunShellScript" \
+            --timeout-seconds 300 \
+            --parameters "commands=[
+              'bash /opt/algo-trading/infra/scripts/ec2-deploy.sh ${{ secrets.ECR_REPOSITORY_URL }} ${IMAGE_TAG} live'
+            ]" \
+            --query 'Command.CommandId' \
+            --output text)
+
+          echo "command_id=${COMMAND_ID}" >> "$GITHUB_OUTPUT"
+          echo "SSM Command ID: ${COMMAND_ID}"
+
+      - name: Wait for deployment to complete
+        run: |
+          echo "Waiting for SSM command to complete..."
+          aws ssm wait command-executed \
+            --command-id "${{ steps.deploy.outputs.command_id }}" \
+            --instance-id "${{ secrets.EC2_INSTANCE_ID }}" || true
+
+          # Get command output
+          RESULT=$(aws ssm get-command-invocation \
+            --command-id "${{ steps.deploy.outputs.command_id }}" \
+            --instance-id "${{ secrets.EC2_INSTANCE_ID }}")
+
+          STATUS=$(echo "$RESULT" | jq -r '.Status')
+          echo "Deployment status: ${STATUS}"
+          echo "$RESULT" | jq -r '.StandardOutputContent' || true
+
+          if [ "$STATUS" != "Success" ]; then
+            echo "::error::Live deployment failed with status: ${STATUS}"
+            echo "$RESULT" | jq -r '.StandardErrorContent' || true
+            exit 1
+          fi
+
+          echo "Live deployment successful."
+          echo "Image: ${{ needs.preflight.outputs.image_tag }}"

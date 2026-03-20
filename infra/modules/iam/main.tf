@@ -106,6 +106,40 @@ resource "aws_iam_role_policy" "cloudwatch_write" {
   })
 }
 
+# ECR — pull images for deployment
+resource "aws_iam_role_policy" "ecr_pull" {
+  name = "${var.name_prefix}-ecr-pull"
+  role = aws_iam_role.ec2.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ecr:GetAuthorizationToken"
+        ]
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ecr:BatchCheckLayerAvailability",
+          "ecr:GetDownloadUrlForLayer",
+          "ecr:BatchGetImage"
+        ]
+        Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${var.name_prefix}/*"
+      }
+    ]
+  })
+}
+
+# SSM — allow Systems Manager for remote deployment commands
+resource "aws_iam_role_policy_attachment" "ssm_managed" {
+  role       = aws_iam_role.ec2.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
 # --- Lambda Execution Role ---
 
 resource "aws_iam_role" "lambda" {

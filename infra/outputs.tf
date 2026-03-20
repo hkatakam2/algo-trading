@@ -42,3 +42,18 @@ output "watchdog_secret_arn" {
   description = "ARN of the watchdog Secrets Manager secret"
   value       = module.secrets.watchdog_secret_arn
 }
+
+output "ecr_repository_url" {
+  description = "URL of the ECR repository for Docker images"
+  value       = module.ecr.repository_url
+}
+
+output "github_ci_role_arn" {
+  description = "ARN of the GitHub Actions CI role (configure as GitHub secret)"
+  value       = module.cicd.github_ci_role_arn
+}
+
+output "github_deploy_role_arn" {
+  description = "ARN of the GitHub Actions deploy role (configure as GitHub secret)"
+  value       = module.cicd.github_deploy_role_arn
+}

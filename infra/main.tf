@@ -67,6 +67,14 @@ module "s3" {
   name_prefix = local.name_prefix
 }
 
+# --- Container Registry ---
+
+module "ecr" {
+  source = "./modules/ecr"
+
+  name_prefix = local.name_prefix
+}
+
 # --- Compute ---
 
 module "compute" {
@@ -104,4 +112,16 @@ module "lambda" {
   schedule          = var.watchdog_schedule
   iam_role_arn      = module.iam.lambda_role_arn
   aws_secret_name   = module.secrets.watchdog_secret_name
+}
+
+# --- CI/CD ---
+
+module "cicd" {
+  source = "./modules/cicd"
+
+  name_prefix        = local.name_prefix
+  aws_region         = var.aws_region
+  github_repository  = var.github_repository
+  ecr_repository_arn = module.ecr.repository_arn
+  ec2_instance_id    = module.compute.instance_id
 }

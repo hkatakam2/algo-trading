@@ -1,13 +1,24 @@
-name: Docker Build
+name: Build, Push & Deploy to Paper
 
 on:
   push:
     branches: [main]
 
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-paper
+  cancel-in-progress: false
+
 jobs:
-  build:
-    name: Build & Tag Docker Image
+  build-and-push:
+    name: Build & Push to ECR
     runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.sha_short }}
+      image_uri: ${{ steps.push.outputs.image_uri }}
 
     steps:
       - uses: actions/checkout@v4
@@ -18,37 +29,92 @@ jobs:
       - name: Extract metadata
         id: meta
         run: |
-          echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "sha_short=sha-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
           echo "sha_full=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "timestamp=$(date -u +%Y%m%d-%H%M%S)" >> "$GITHUB_OUTPUT"
 
-      - name: Build Docker image
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_CI_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Login to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push Docker image
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: false
+          push: true
           tags: |
-            algo-trading:${{ steps.meta.outputs.sha_full }}
-            algo-trading:${{ steps.meta.outputs.sha_short }}
-            algo-trading:latest
+            ${{ secrets.ECR_REPOSITORY_URL }}:${{ steps.meta.outputs.sha_short }}
+            ${{ secrets.ECR_REPOSITORY_URL }}:latest
           labels: |
             org.opencontainers.image.revision=${{ steps.meta.outputs.sha_full }}
             org.opencontainers.image.created=${{ steps.meta.outputs.timestamp }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # Push to registry deferred until AWS/ECR is provisioned.
-      # Uncomment and configure when ready:
-      #
-      # - name: Login to Amazon ECR
-      #   uses: aws-actions/amazon-ecr-login@v2
-      #
-      # - name: Push to ECR
-      #   uses: docker/build-push-action@v6
-      #   with:
-      #     context: .
-      #     push: true
-      #     tags: |
-      #       ${{ secrets.ECR_REGISTRY }}/algo-trading:${{ steps.meta.outputs.sha_full }}
-      #       ${{ secrets.ECR_REGISTRY }}/algo-trading:${{ steps.meta.outputs.sha_short }}
-      #       ${{ secrets.ECR_REGISTRY }}/algo-trading:latest
+      - name: Scan image for vulnerabilities
+        run: |
+          aws ecr start-image-scan \
+            --repository-name "$(echo '${{ secrets.ECR_REPOSITORY_URL }}' | cut -d'/' -f2-)" \
+            --image-id imageTag=${{ steps.meta.outputs.sha_short }} || true
+
+  deploy-paper:
+    name: Auto-Deploy to Paper Trading
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: paper
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Deploy to EC2 via SSM
+        id: deploy
+        run: |
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "${{ secrets.EC2_INSTANCE_ID }}" \
+            --document-name "AWS-RunShellScript" \
+            --timeout-seconds 300 \
+            --parameters "commands=[
+              'bash /opt/algo-trading/infra/scripts/ec2-deploy.sh ${{ secrets.ECR_REPOSITORY_URL }} ${{ needs.build-and-push.outputs.image_tag }} paper'
+            ]" \
+            --query 'Command.CommandId' \
+            --output text)
+
+          echo "command_id=${COMMAND_ID}" >> "$GITHUB_OUTPUT"
+          echo "SSM Command ID: ${COMMAND_ID}"
+
+      - name: Wait for deployment to complete
+        run: |
+          echo "Waiting for SSM command to complete..."
+          aws ssm wait command-executed \
+            --command-id "${{ steps.deploy.outputs.command_id }}" \
+            --instance-id "${{ secrets.EC2_INSTANCE_ID }}" || true
+
+          # Get command output
+          RESULT=$(aws ssm get-command-invocation \
+            --command-id "${{ steps.deploy.outputs.command_id }}" \
+            --instance-id "${{ secrets.EC2_INSTANCE_ID }}")
+
+          STATUS=$(echo "$RESULT" | jq -r '.Status')
+          echo "Deployment status: ${STATUS}"
+          echo "$RESULT" | jq -r '.StandardOutputContent' || true
+
+          if [ "$STATUS" != "Success" ]; then
+            echo "::error::Deployment failed with status: ${STATUS}"
+            echo "$RESULT" | jq -r '.StandardErrorContent' || true
+            exit 1
+          fi
+
+          echo "Paper trading deployment successful."

@@ -80,3 +80,8 @@ variable "watchdog_schedule" {
   type        = string
   default     = "rate(1 minute)"
 }
+
+variable "github_repository" {
+  description = "GitHub repository in owner/repo format for OIDC federation"
+  type        = string
+}
