@@ -22,3 +22,8 @@ variable "ec2_instance_id" {
   description = "ID of the EC2 instance to register as target"
   type        = string
 }
+
+variable "certificate_arn" {
+  description = "ARN of the ACM certificate for HTTPS"
+  type        = string
+}

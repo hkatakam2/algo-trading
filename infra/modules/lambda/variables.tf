@@ -22,3 +22,9 @@ variable "iam_role_arn" {
   description = "ARN of the Lambda execution role"
   type        = string
 }
+
+variable "aws_secret_name" {
+  description = "Name of the Secrets Manager secret for watchdog credentials"
+  type        = string
+  default     = "algo-trading/watchdog"
+}

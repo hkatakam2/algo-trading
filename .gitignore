@@ -94,6 +94,7 @@ Icon
 *.p12
 *.pfx
 secrets/
+!infra/modules/secrets/
 credentials/
 
 # Docker

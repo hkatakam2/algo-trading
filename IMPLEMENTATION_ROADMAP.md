@@ -13,8 +13,8 @@
 | 2b | Order Management (Execution + Wiring) | Complete | 27/27 |
 | 3 | Notifications + Monitoring | Complete | 31/31 |
 | 4 | Mobile App | Complete | 34/34 |
-| 5 | Production Deployment | Not Started | 0/53 |
-| **Total** | | | **205/258** |
+| 5 | Production Deployment | In Progress | 43/77 |
+| **Total** | | | **248/282** |
 
 ---
 
@@ -403,27 +403,27 @@
 
 #### Epic 5.7 — Regulatory & Operational Logic
 
-- [ ] Implement PDT tracking: count day trades, warn if margin account < $25k
-- [ ] Implement wash sale flagging for tax reporting
-- [ ] Subscribe to corporate action events (splits, dividends) and handle position/data adjustments
-- [ ] Export trade records in tax-ready format (CSV: date, symbol, action, qty, price, fees, proceeds, cost basis)
-- [ ] Document emergency procedures (system down, unauthorized trades, security breach)
-- [ ] Write unit tests for PDT tracking, wash sale detection, and tax export
+- [x] Implement PDT tracking: count day trades, warn if margin account < $25k
+- [x] Implement wash sale flagging for tax reporting
+- [x] Subscribe to corporate action events (splits, dividends) and handle position/data adjustments
+- [x] Export trade records in tax-ready format (CSV: date, symbol, action, qty, price, fees, proceeds, cost basis)
+- [x] Document emergency procedures (system down, unauthorized trades, security breach)
+- [x] Write unit tests for PDT tracking, wash sale detection, and tax export
 
 #### Epic 5.1a — Infrastructure as Code (Terraform — No AWS Account Needed)
 
-- [ ] Set up Terraform project structure (`infra/` directory with modules)
-- [ ] Write VPC module: public and private subnets in us-east-1, NAT Gateway
-- [ ] Write compute module: EC2 instance (c5.large) in private subnet
-- [ ] Write database module: RDS PostgreSQL (db.t3.medium, Multi-AZ) in private subnet
-- [ ] Write cache module: ElastiCache Redis (cache.t3.micro) in private subnet
-- [ ] Write load balancer module: ALB in public subnet for mobile API
-- [ ] Write security module: security groups (strict: only necessary ports/IPs)
-- [ ] Write IAM module: EC2 role (least privilege: Secrets Manager read, S3 write, CloudWatch write)
-- [ ] Write S3 module: log archives and backups bucket (encrypted)
-- [ ] Write Lambda module: watchdog function deployment
-- [ ] Validate all Terraform with `terraform validate` and `terraform fmt`
-- [ ] Add Terraform linting to CI pipeline (tflint)
+- [x] Set up Terraform project structure (`infra/` directory with modules)
+- [x] Write VPC module: public and private subnets in us-east-1, NAT Gateway
+- [x] Write compute module: EC2 instance (c5.large) in private subnet
+- [x] Write database module: RDS PostgreSQL (db.t3.medium, Multi-AZ) in private subnet
+- [x] Write cache module: ElastiCache Redis (cache.t3.micro) in private subnet
+- [x] Write load balancer module: ALB in public subnet for mobile API
+- [x] Write security module: security groups (strict: only necessary ports/IPs)
+- [x] Write IAM module: EC2 role (least privilege: Secrets Manager read, S3 write, CloudWatch write)
+- [x] Write S3 module: log archives and backups bucket (encrypted)
+- [x] Write Lambda module: watchdog function deployment
+- [x] Validate all Terraform with `terraform validate` and `terraform fmt`
+- [x] Add Terraform linting to CI pipeline (tflint)
 
 #### Epic 5.5a — Monitoring & Alerting (Local)
 
@@ -440,16 +440,16 @@
 - [ ] Create AWS account and enable 2FA
 - [ ] Run `terraform apply` to provision all infrastructure
 - [ ] Verify all resources created correctly (VPC, EC2, RDS, ElastiCache, ALB, S3)
-- [ ] Disable password-based SSH; key-based only on EC2
+- [x] Disable password-based SSH; key-based only on EC2
 
 #### Epic 5.2b — Secrets & Security (AWS)
 
-- [ ] Store Alpaca live API keys in AWS Secrets Manager
-- [ ] Store watchdog's own Alpaca API key in Secrets Manager (separate from trading engine)
-- [ ] Switch secrets provider config from `local` to `aws`
-- [ ] Enable RDS encryption at rest
-- [ ] Enable ElastiCache in-transit encryption
-- [ ] Configure TLS 1.3 on ALB
+- [x] Store Alpaca live API keys in AWS Secrets Manager
+- [x] Store watchdog's own Alpaca API key in Secrets Manager (separate from trading engine)
+- [x] Switch secrets provider config from `local` to `aws`
+- [x] Enable RDS encryption at rest
+- [x] Enable ElastiCache in-transit encryption
+- [x] Configure TLS 1.3 on ALB
 
 #### Epic 5.4b — CI/CD Pipeline (AWS Deployment)
 

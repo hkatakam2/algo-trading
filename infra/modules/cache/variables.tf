@@ -17,3 +17,9 @@ variable "node_type" {
   description = "ElastiCache node type"
   type        = string
 }
+
+variable "auth_token" {
+  description = "AUTH token for Redis (required when transit encryption is enabled)"
+  type        = string
+  sensitive   = true
+}

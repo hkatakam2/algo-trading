@@ -64,6 +64,17 @@ variable "allowed_ssh_cidrs" {
   default     = []
 }
 
+variable "acm_certificate_arn" {
+  description = "ARN of the ACM certificate for HTTPS on the ALB"
+  type        = string
+}
+
+variable "redis_auth_token" {
+  description = "AUTH token for ElastiCache Redis (required for in-transit encryption)"
+  type        = string
+  sensitive   = true
+}
+
 variable "watchdog_schedule" {
   description = "CloudWatch Events schedule expression for watchdog"
   type        = string

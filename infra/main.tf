@@ -29,6 +29,15 @@ module "iam" {
   s3_bucket_arn = module.s3.bucket_arn
 }
 
+# --- Secrets ---
+
+module "secrets" {
+  source = "./modules/secrets"
+
+  name_prefix   = local.name_prefix
+  secret_prefix = "algo-trading"
+}
+
 # --- Data Stores ---
 
 module "database" {
@@ -49,6 +58,7 @@ module "cache" {
   subnet_ids        = module.vpc.private_subnet_ids
   security_group_id = module.security.redis_security_group_id
   node_type         = var.cache_node_type
+  auth_token        = var.redis_auth_token
 }
 
 module "s3" {
@@ -80,6 +90,7 @@ module "load_balancer" {
   public_subnet_ids = module.vpc.public_subnet_ids
   security_group_id = module.security.alb_security_group_id
   ec2_instance_id   = module.compute.instance_id
+  certificate_arn   = var.acm_certificate_arn
 }
 
 # --- Watchdog Lambda ---
@@ -92,4 +103,5 @@ module "lambda" {
   security_group_id = module.security.lambda_security_group_id
   schedule          = var.watchdog_schedule
   iam_role_arn      = module.iam.lambda_role_arn
+  aws_secret_name   = module.secrets.watchdog_secret_name
 }

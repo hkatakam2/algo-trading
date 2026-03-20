@@ -30,6 +30,7 @@ resource "aws_elasticache_replication_group" "redis" {
 
   at_rest_encryption_enabled = true
   transit_encryption_enabled = true
+  auth_token                 = var.auth_token
 
   snapshot_retention_limit = 7
   snapshot_window          = "02:00-03:00"

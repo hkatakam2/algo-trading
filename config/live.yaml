@@ -40,6 +40,12 @@ trading:
   enabled: true
   warmup_bars: 100
 
+secrets:
+  provider: "aws"
+  aws_secret_name: "algo-trading/secrets"
+  aws_region: "us-east-1"
+  aws_cache_ttl_seconds: 300
+
 notifications:
   enabled: true
   fcm:

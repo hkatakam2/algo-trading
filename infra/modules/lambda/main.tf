@@ -39,7 +39,9 @@ resource "aws_lambda_function" "watchdog" {
 
   environment {
     variables = {
-      ENVIRONMENT = "production"
+      ENVIRONMENT      = "production"
+      SECRETS_PROVIDER = "aws"
+      AWS_SECRET_NAME  = var.aws_secret_name
     }
   }
 

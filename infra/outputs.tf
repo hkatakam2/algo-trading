@@ -32,3 +32,13 @@ output "watchdog_function_name" {
   description = "Name of the watchdog Lambda function"
   value       = module.lambda.function_name
 }
+
+output "trading_engine_secret_arn" {
+  description = "ARN of the trading engine Secrets Manager secret"
+  value       = module.secrets.trading_engine_secret_arn
+}
+
+output "watchdog_secret_arn" {
+  description = "ARN of the watchdog Secrets Manager secret"
+  value       = module.secrets.watchdog_secret_arn
+}
