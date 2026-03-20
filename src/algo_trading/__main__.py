@@ -44,6 +44,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await engine.start()
     app.state.engine = engine
     app.state.kill_switch = engine.kill_switch
+    app.state.event_store = engine.event_store
     scheduler.start()
     try:
         yield
