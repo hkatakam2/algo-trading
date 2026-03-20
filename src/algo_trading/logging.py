@@ -159,6 +159,7 @@ def setup_logging(config: LoggingConfig, *, log_dir: Path | None = None) -> None
         _add_correlation_id,
         _add_category,
         structlog.processors.StackInfoRenderer(),
+        structlog.processors.format_exc_info,
         structlog.processors.UnicodeDecoder(),
     ]
 

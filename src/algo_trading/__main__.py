@@ -68,8 +68,12 @@ register_metrics_routes(app)
 
 def main() -> None:
     """Start the trading engine."""
+    # Pass the app object directly instead of a string import path.
+    # Using a string like "algo_trading.__main__:app" causes uvicorn to
+    # re-import this module, creating a second TradingEngine with duplicate
+    # Redis/DB connections.  The orphaned first instance leaks resources.
     uvicorn.run(
-        "algo_trading.__main__:app",
+        app,
         host=settings.api.host,
         port=settings.api.port,
         log_level=settings.logging.level.lower(),

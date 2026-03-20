@@ -553,6 +553,89 @@ class MarketDataHandler:
             logger.error("gap_fill_failed", error=str(exc))
 
     # ------------------------------------------------------------------
+    # Warmup: fetch historical bars for strategy initialization
+    # ------------------------------------------------------------------
+
+    async def fetch_warmup_bars(self, num_bars: int) -> dict[str, list[Bar]]:
+        """Fetch recent historical bars from Alpaca REST API for strategy warmup.
+
+        Parameters
+        ----------
+        num_bars:
+            Number of 1-minute bars to fetch per symbol.
+
+        Returns
+        -------
+        dict[str, list[Bar]]
+            Symbol → list of Bar objects, sorted oldest-first.
+        """
+        if not self._hist_client:
+            api_key, api_secret = self._resolve_credentials()
+            self._hist_client = StockHistoricalDataClient(
+                api_key=api_key,
+                secret_key=api_secret,
+            )
+
+        if num_bars <= 0 or not self._symbols:
+            return {}
+
+        # Request extra bars to account for gaps, then trim
+        lookback_minutes = int(num_bars * 1.5) + 10
+        end_time = datetime.now(tz=UTC)
+        start_time = end_time - timedelta(minutes=lookback_minutes)
+
+        logger.info(
+            "fetching_warmup_bars",
+            num_bars=num_bars,
+            symbols=self._symbols,
+            start=start_time.isoformat(),
+            end=end_time.isoformat(),
+        )
+
+        result: dict[str, list[Bar]] = {}
+
+        try:
+            loop = asyncio.get_running_loop()
+            data_feed = DataFeed.SIP if self._alpaca_config.data_feed == "sip" else DataFeed.IEX
+            request = StockBarsRequest(
+                symbol_or_symbols=self._symbols,
+                timeframe=TimeFrame(1, TimeFrameUnit.Minute),
+                start=start_time,
+                end=end_time,
+                feed=data_feed,
+            )
+            bar_set = await loop.run_in_executor(None, self._hist_client.get_stock_bars, request)
+
+            data_dict: dict[str, list[AlpacaBar]] | None = None
+            if bar_set and hasattr(bar_set, "data"):
+                data_dict = bar_set.data
+            elif bar_set and isinstance(bar_set, dict):
+                data_dict = bar_set
+
+            if data_dict:
+                for symbol, bars in data_dict.items():
+                    symbol_str = str(symbol)
+                    normalized: list[Bar] = []
+                    for alpaca_bar in bars:
+                        bar = normalize_bar(alpaca_bar, timeframe=Timeframe.MIN_1)
+                        if bar is not None:
+                            normalized.append(bar)
+                    # Keep only the last num_bars, oldest first
+                    result[symbol_str] = normalized[-num_bars:]
+
+            total = sum(len(v) for v in result.values())
+            logger.info(
+                "warmup_bars_fetched",
+                total_bars=total,
+                per_symbol={s: len(b) for s, b in result.items()},
+            )
+
+        except Exception:
+            logger.exception("warmup_bars_fetch_failed")
+
+        return result
+
+    # ------------------------------------------------------------------
     # Clock sync verification
     # ------------------------------------------------------------------
 

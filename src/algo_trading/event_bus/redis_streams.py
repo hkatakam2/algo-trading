@@ -89,6 +89,7 @@ class RedisStreamsEventBus(EventBus):
 
         try:
             await self._connect()
+            await self._cleanup_stale_consumers()
         except (RedisConnectionError, RedisTimeoutError, OSError):
             logger.warning("event_bus_start_degraded", backend="redis_streams")
         self._running = True
@@ -253,7 +254,8 @@ class RedisStreamsEventBus(EventBus):
         """Create a consumer group, ignoring if it already exists.
 
         Creates the stream with MKSTREAM if it doesn't exist.
-        Uses ``0`` as the start ID to read all existing messages.
+        Uses ``$`` as the start ID so new groups only see messages
+        published after creation (not the entire backlog).
         """
         key = (stream, group)
         if key in self._created_groups:
@@ -267,7 +269,7 @@ class RedisStreamsEventBus(EventBus):
             await self._redis.xgroup_create(
                 stream,
                 group,
-                id="0",
+                id="$",
                 mkstream=True,
             )
             self._created_groups.add(key)
@@ -302,6 +304,110 @@ class RedisStreamsEventBus(EventBus):
 
         except (RedisConnectionError, RedisTimeoutError, ResponseError, OSError):
             return 0
+
+    # ------------------------------------------------------------------
+    # Internal: stale consumer cleanup
+    # ------------------------------------------------------------------
+
+    async def _cleanup_stale_consumers(self) -> None:
+        """Remove idle consumers and acknowledge their pending messages.
+
+        On each restart, new consumer names are created but old ones linger
+        with unacknowledged messages that will never be processed.  This
+        method detects consumers idle for more than 60 seconds and
+        acknowledges their pending messages so they stop being redelivered.
+        """
+        if not self._connected or self._redis is None:
+            return
+
+        idle_threshold_ms = 60_000  # 60 seconds
+
+        # Discover all streams that have consumer groups
+        known_streams = ["market_data", "signals", "orders", "risk", "positions", "system"]
+
+        for stream in known_streams:
+            try:
+                groups_info = await self._redis.xinfo_groups(stream)  # type: ignore[no-untyped-call]
+            except (ResponseError, RedisConnectionError, RedisTimeoutError, OSError):
+                continue
+
+            for group_info in groups_info:
+                group_name = (
+                    group_info.get("name", b"").decode()
+                    if isinstance(group_info.get("name"), bytes)
+                    else str(group_info.get("name", ""))
+                )
+                if not group_name:
+                    continue
+
+                try:
+                    consumers_info = await self._redis.xinfo_consumers(stream, group_name)  # type: ignore[no-untyped-call]
+                except (ResponseError, RedisConnectionError, RedisTimeoutError, OSError):
+                    continue
+
+                for consumer_info in consumers_info:
+                    consumer_name = (
+                        consumer_info.get("name", b"").decode()
+                        if isinstance(consumer_info.get("name"), bytes)
+                        else str(consumer_info.get("name", ""))
+                    )
+                    idle_ms = int(consumer_info.get("idle", 0))
+                    pending = int(consumer_info.get("pending", 0))
+
+                    if idle_ms < idle_threshold_ms:
+                        continue
+
+                    # Acknowledge all pending messages for this stale consumer
+                    if pending > 0:
+                        try:
+                            # Claim messages then acknowledge them
+                            claimed = await self._redis.xautoclaim(
+                                stream,
+                                group_name,
+                                consumer_name,
+                                min_idle_time=idle_threshold_ms,
+                                start_id="0-0",
+                                count=pending,
+                            )
+                            # xautoclaim returns (next_start_id, [(id, fields), ...], [deleted_ids])
+                            if claimed and len(claimed) >= 2:
+                                msg_ids = [msg_id for msg_id, _fields in claimed[1]]
+                                if msg_ids:
+                                    await self._redis.xack(stream, group_name, *msg_ids)  # type: ignore[no-untyped-call]
+
+                            logger.info(
+                                "stale_consumer_messages_acked",
+                                stream=stream,
+                                group=group_name,
+                                consumer=consumer_name,
+                                pending_acked=pending,
+                                idle_ms=idle_ms,
+                            )
+                        except (ResponseError, RedisConnectionError, RedisTimeoutError, OSError):
+                            logger.debug(
+                                "stale_consumer_ack_failed",
+                                stream=stream,
+                                consumer=consumer_name,
+                                exc_info=True,
+                            )
+
+                    # Delete the stale consumer
+                    try:
+                        await self._redis.xgroup_delconsumer(stream, group_name, consumer_name)  # type: ignore[no-untyped-call]
+                        logger.info(
+                            "stale_consumer_removed",
+                            stream=stream,
+                            group=group_name,
+                            consumer=consumer_name,
+                            idle_ms=idle_ms,
+                        )
+                    except (ResponseError, RedisConnectionError, RedisTimeoutError, OSError):
+                        logger.debug(
+                            "stale_consumer_remove_failed",
+                            stream=stream,
+                            consumer=consumer_name,
+                            exc_info=True,
+                        )
 
     # ------------------------------------------------------------------
     # Internal: consume loop

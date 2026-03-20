@@ -274,7 +274,7 @@ class TestSubscribe:
         mock_redis.xgroup_create.assert_awaited_once_with(
             "market_data",
             "my-group",
-            id="0",
+            id="$",
             mkstream=True,
         )
 
@@ -370,7 +370,7 @@ class TestConsumerGroupManagement:
     ) -> None:
         await event_bus._ensure_consumer_group("stream1", "group1")
         mock_redis.xgroup_create.assert_awaited_once_with(
-            "stream1", "group1", id="0", mkstream=True
+            "stream1", "group1", id="$", mkstream=True
         )
 
     @pytest.mark.asyncio()

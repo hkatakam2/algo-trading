@@ -289,10 +289,16 @@ class TradingEngine:
         self._seed_positions(broker_positions)
         await self._reconciler.reconcile_startup()
 
+        # Fetch warmup bars before starting strategies so they have history
+        warmup_bars = await self._market_data.fetch_warmup_bars(self._settings.trading.warmup_bars)
+
         await self._market_data.start()
 
         positions_info = self._positions_for_strategies()
-        await self._strategy_engine.start(positions=positions_info)
+        await self._strategy_engine.start(
+            warmup_bars=warmup_bars,
+            positions=positions_info,
+        )
 
         await self._publish_system_event(EventType.SYSTEM_STARTED, details={"reason": "boot"})
 
