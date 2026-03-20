@@ -91,6 +91,8 @@ async def test_paper_trading_full_day_run(tmp_path) -> None:
         "kill_switch_active": engine.kill_switch.is_active,
         "reconciliation_ok": reconciliation.ok,
         "discrepancy_count": len(reconciliation.discrepancies),
+        "position_count": len(engine._order_manager.position_tracker.all_positions()),
+        "risk_rejections": getattr(engine, "_risk_rejection_count", 0),
     }
     report_file.write_text(json.dumps(report, indent=2))
 
@@ -112,3 +114,11 @@ def test_paper_trading_results_match_expected_behavior() -> None:
     assert report["reconciliation_ok"] is True
     assert report["discrepancy_count"] == 0
     assert report["kill_switch_active"] is False
+
+    # Verify no orphan open orders after market close
+    assert report["open_order_count"] == 0, "Open orders should be zero after market close"
+
+    # Kill switch should not have fired during normal trading
+    assert (
+        report["kill_switch_active"] is False
+    ), "Kill switch should not be active after normal trading day"

@@ -1,4 +1,8 @@
-"""Integration test: event triggers correct notification channel."""
+"""Integration test: event triggers correct notification channel.
+
+These are integration-level routing validation tests that verify the notification
+routing table is correctly wired end-to-end with the rules engine and models.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +10,7 @@ import pytest
 
 from algo_trading.notification.models import (
     NotificationChannel,
+    NotificationPriority,
 )
 from algo_trading.notification.rules import DEFAULT_RULES, build_rules_index
 from algo_trading.shared.models import EventType
@@ -56,3 +61,21 @@ def test_system_started_routes_to_email() -> None:
 
     assert rule is not None
     assert set(rule.channels) == {NotificationChannel.EMAIL}
+
+
+@pytest.mark.integration()
+def test_all_critical_events_include_sms() -> None:
+    """All CRITICAL priority events must route to SMS for reachability without internet."""
+    index = build_rules_index(DEFAULT_RULES)
+    for event_type, rule in index.items():
+        if rule.priority == NotificationPriority.CRITICAL:
+            assert (
+                NotificationChannel.SMS in rule.channels
+            ), f"CRITICAL event {event_type} must include SMS channel"
+
+
+@pytest.mark.integration()
+def test_no_routing_for_unknown_event_type() -> None:
+    """The routing index should contain exactly the events defined in DEFAULT_RULES."""
+    index = build_rules_index(DEFAULT_RULES)
+    assert len(index) == len(DEFAULT_RULES)

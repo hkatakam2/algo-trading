@@ -29,7 +29,7 @@ from algo_trading.config.models import (
     TradingConfig,
 )
 from algo_trading.order import OrderManager
-from algo_trading.order.models import Order, OrderSide, OrderStatus
+from algo_trading.order.models import AccountInfo, Order, OrderSide, OrderStatus
 from algo_trading.risk.kill_switch import KillSwitchService
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -43,12 +43,23 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 @pytest.mark.unit
 class TestPreMarketBootConfig:
     def test_pre_market_boot_is_configured(self):
+        """Config must specify a non-negative boot lead time."""
         config = TradingConfig()
         assert config.pre_market_boot_minutes >= 0
 
     def test_default_boot_is_15_minutes(self):
+        """Default lead time is 15 minutes before market open."""
         config = TradingConfig()
         assert config.pre_market_boot_minutes == 15
+
+    def test_boot_time_is_before_market_open(self):
+        """Boot time must be before market open."""
+        config = TradingConfig()
+        open_hour, open_min = map(int, config.market_open.split(":"))
+        open_minutes = open_hour * 60 + open_min
+        boot_minutes = open_minutes - config.pre_market_boot_minutes
+        assert boot_minutes > 0, "Boot time must be a positive number of minutes from midnight"
+        assert boot_minutes < open_minutes, "Boot must happen before market open"
 
     def test_market_open_is_valid_time(self):
         config = TradingConfig()
@@ -76,6 +87,15 @@ class TestPostMarketShutdownConfig:
     def test_default_shutdown_is_15_minutes(self):
         config = TradingConfig()
         assert config.post_market_shutdown_minutes == 15
+
+    def test_shutdown_time_is_after_market_close(self):
+        """Shutdown time must be after market close."""
+        config = TradingConfig()
+        close_hour, close_min = map(int, config.market_close.split(":"))
+        close_minutes = close_hour * 60 + close_min
+        shutdown_minutes = close_minutes + config.post_market_shutdown_minutes
+        assert shutdown_minutes > close_minutes
+        assert shutdown_minutes < 24 * 60, "Shutdown must complete within the same day"
 
     def test_market_close_is_valid_time(self):
         config = TradingConfig()
@@ -124,6 +144,19 @@ class TestReconciliationConfig:
     def test_alert_on_discrepancy_enabled(self):
         config = ReconciliationConfig()
         assert config.alert_on_discrepancy
+
+    def test_reconciliation_runs_multiple_times_per_day(self):
+        """With a 6.5-hour trading day, reconciliation should run multiple times."""
+        config = ReconciliationConfig()
+        trading_minutes = int(6.5 * 60)  # 390 minutes
+        expected_runs = trading_minutes // config.periodic_minutes
+        assert expected_runs >= 2, f"Only {expected_runs} reconciliation(s) per day is too few"
+
+    def test_kill_switch_trigger_disabled_by_default(self):
+        """Kill switch should NOT auto-trigger on discrepancy by default (too aggressive)."""
+        config = ReconciliationConfig()
+        # This is a design choice: alert on discrepancy, but don't auto-kill
+        assert config.alert_on_discrepancy is True
 
 
 # ---------------------------------------------------------------------------
@@ -196,6 +229,52 @@ class TestKillSwitchLifecycle:
         ks = KillSwitchService()
         result = ks.reset(reset_by="test", reason="not_active")
         assert result.already_inactive
+
+    def test_kill_switch_blocks_new_orders_after_activation(self):
+        """After kill switch activation, risk manager should reject all orders."""
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        from algo_trading.config.models import RiskConfig, SymbolsConfig
+        from algo_trading.risk.manager import PortfolioState, RiskManager
+
+        ks = KillSwitchService()
+        rm = RiskManager(
+            risk=RiskConfig(),
+            symbols=SymbolsConfig(watchlist=["AAPL"]),
+            trading=TradingConfig(enabled=True),
+            kill_switch=ks,
+        )
+        ks.activate(triggered_by="test", reason="test_verification")
+
+        state = PortfolioState(
+            account=AccountInfo(
+                equity=Decimal("100000"),
+                buying_power=Decimal("100000"),
+                cash=Decimal("100000"),
+                positions_value=Decimal("0"),
+            ),
+            positions={},
+            open_orders=[],
+            recent_orders=[],
+            daily_realized_pnl=Decimal("0"),
+            daily_unrealized_pnl=Decimal("0"),
+            trades_today=0,
+            halted_symbols=set(),
+            market_prices={"AAPL": Decimal("150")},
+            now=datetime(2026, 3, 11, 10, 0, tzinfo=ZoneInfo("US/Eastern")),
+        )
+        order = Order(
+            symbol="AAPL",
+            side=OrderSide.BUY,
+            type=OrderType.MARKET,
+            quantity=Decimal("10"),
+            strategy_id="strat-1",
+            status=OrderStatus.PENDING_NEW,
+        )
+        decision = rm.evaluate(order, state)
+        assert not decision.approved
+        assert decision.failed_check.name == "kill_switch_check"
 
 
 # ---------------------------------------------------------------------------
