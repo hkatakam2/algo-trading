@@ -13,7 +13,7 @@ dependencies = [
     # Async
     "asyncio-mqtt>=0.16.0",
     # Event bus / cache
-    "redis>=5.2.0",
+    "redis>=7.4.0",
     # Database
     "asyncpg>=0.30.0",
     "sqlalchemy[asyncio]>=2.0.0",
