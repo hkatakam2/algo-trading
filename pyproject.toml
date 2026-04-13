@@ -39,7 +39,7 @@ dependencies = [
     "prometheus-client>=0.21.0",
     # Utilities
     "python-dateutil>=2.9.0",
-    "pytz>=2024.2",
+    "pytz>=2026.1.post1",
     "tzdata>=2024.2",
 ]
 
